@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useCloud } from '../cloud'
 
 /** Prévient quand une version plus récente du site est en ligne (le navigateur garde l'ancienne en mémoire quelques minutes). */
 export function UpdateBanner() {
@@ -21,6 +22,14 @@ export function UpdateBanner() {
       window.removeEventListener('focus', check)
     }
   }, [])
+  const notice = useCloud((s) => s.notice)
+  if (notice)
+    return (
+      <div className="update">
+        {notice}
+        <button onClick={() => useCloud.setState({ notice: null })}>OK</button>
+      </div>
+    )
   if (!stale) return null
   return (
     <div className="update">

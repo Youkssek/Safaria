@@ -27,6 +27,8 @@ interface CloudState {
   mine: boolean
   status: Status
   trips: CloudTrip[] | null
+  /** Message à afficher une fois (accès retiré…). */
+  notice: string | null
 }
 
 const LS_TRIP = 'safaria-cloud-trip'
@@ -40,6 +42,7 @@ export const useCloud = create<CloudState>(() => ({
   mine: true,
   status: 'idle',
   trips: null,
+  notice: null,
 }))
 const set = useCloud.setState
 const get = useCloud.getState
@@ -63,6 +66,8 @@ async function push() {
   set({ status: 'saving' })
   const { data, error } = await supabase.from('trips').update({ data: useStore.getState().trip }).eq('id', tripId).select('updated_at').single()
   if (error) {
+    // PGRST116 : aucune ligne modifiée, donc le voyage n'existe plus ou l'accès a été retiré
+    if (error.code === 'PGRST116') return revoke()
     dirty = true
     set({ status: navigator.onLine ? 'error' : 'offline' })
     return
@@ -83,7 +88,7 @@ async function pull() {
   if (!supabase || !tripId) return
   const { data, error } = await supabase.from('trips').select('data, updated_at, owner').eq('id', tripId).maybeSingle()
   if (error) return set({ status: navigator.onLine ? 'error' : 'offline' })
-  if (!data) return closeTrip() // voyage supprimé, ou accès retiré
+  if (!data) return revoke()
   set({ mine: data.owner === get().user?.id })
   if (dirty) return push() // on a travaillé hors-ligne : notre version part au serveur
   if (data.updated_at !== lastSaved) {
@@ -146,6 +151,18 @@ export async function deleteTrip(id: string) {
   await supabase.from('trips').delete().eq('id', id)
   if (get().tripId === id) closeTrip()
   await refreshTrips()
+}
+
+/** L'accès a été retiré (ou le voyage supprimé) : on efface la copie gardée sur cet appareil. */
+async function revoke() {
+  const photos = useStore.getState().trip.steps.flatMap((s) => s.photos ?? [])
+  closeTrip()
+  applyRemote(seedTrip())
+  useStore.setState({ selectedId: null, country: null })
+  set({ notice: 'Vous n\u2019avez plus accès à ce voyage : il a été retiré de cet appareil.' })
+  const { dropLocalPhoto } = await import('./photos')
+  for (const id of photos) await dropLocalPhoto(id).catch(() => {})
+  void refreshTrips()
 }
 
 function closeTrip() {
@@ -230,4 +247,6 @@ export function initCloud() {
   window.addEventListener('online', () => (dirty ? push() : pull()))
   window.addEventListener('focus', () => get().user && !dirty && pull())
   window.addEventListener('beforeunload', () => dirty && push())
+  // Vérifie régulièrement que l'accès est toujours valable (un invité retiré n'est pas prévenu en direct)
+  setInterval(() => get().user && get().tripId && !dirty && document.visibilityState === 'visible' && pull(), 30_000)
 }

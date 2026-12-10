@@ -29,6 +29,9 @@ export async function getPhoto(id: string): Promise<Blob | undefined> {
   return remote
 }
 
+/** Efface seulement la copie de l'appareil. */
+export const dropLocalPhoto = (id: string) => run('readwrite', (s) => s.delete(id))
+
 export async function deletePhoto(id: string) {
   await run('readwrite', (s) => s.delete(id))
   void removePhoto(id).catch(() => {})
