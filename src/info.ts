@@ -1,3 +1,5 @@
+import { fetchGuide } from './guide'
+
 /** Infos récupérées sur internet, mises en cache une journée dans le navigateur. */
 async function cached<T>(key: string, load: () => Promise<T>, hours = 24): Promise<T> {
   const k = 'safaria-info:' + key
@@ -111,6 +113,10 @@ const slug = (s: string) =>
 export const adviceUrl = (countryFr: string) =>
   `https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/conseils-par-pays-destination/${slug(countryFr)}/`
 export const wikivoyageUrl = (name: string) => `https://fr.wikivoyage.org/wiki/${encodeURIComponent(name.replace(/ /g, '_'))}`
+
+/** Guide Wikivoyage de l'étape : lieux à voir et activités. */
+export const getGuide = (name: string, lat: number, lng: number) =>
+  cached(`guide:${name}:${lat.toFixed(2)},${lng.toFixed(2)}`, () => queued(() => fetchGuide(name, lat, lng)), 24 * 7)
 
 /** Liens vers les sites qui listent les vrais trajets des compagnies. */
 export function transportLinks(from: { name: string; lat: number; lng: number }, to: { name: string; lat: number; lng: number }) {

@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { arrivals, dayDate } from '../trip'
 import { MODES, type Leg, type Lodging, type Mode, type Ticket } from '../types'
 import { Photos } from './Photos'
+import { Suggestions } from './Suggestions'
 import { PlaceSearch } from './PlaceSearch'
 
 const TABS = [
@@ -257,6 +258,7 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
                         onChange={(e) => up({ wishlist: wishes.map((x) => (x.id === w.id ? { ...x, done: e.target.checked } : x)) })}
                       />
                       <span className={w.done ? 'done' : ''}>{w.name}</span>
+                      {w.lat != null && <span title="Affiché sur la carte">📍</span>}
                     </label>
                     {link(w.url) && (
                       <a href={link(w.url)} target="_blank" rel="noreferrer">
@@ -269,19 +271,31 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
                   </li>
                 ))}
               </ul>
-              <form
-                className="inline"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const input = e.currentTarget.elements.namedItem('wish') as HTMLInputElement
-                  if (!input.value.trim()) return
-                  up({ wishlist: [...wishes, { id: crypto.randomUUID(), name: input.value.trim(), done: false }] })
-                  input.value = ''
-                }}
-              >
-                <input name="wish" placeholder="Ajouter un lieu à voir ou une chose à faire…" />
-                <button>Ajouter</button>
-              </form>
+              <h3>Ajouter</h3>
+              <div className="add-wish">
+                <div>
+                  <PlaceSearch
+                    placeholder="Un lieu précis (il sera placé sur la carte)…"
+                    onPick={(p) =>
+                      up({ wishlist: [...wishes, { id: crypto.randomUUID(), name: p.name.replace(/ \(.*\)$/, ''), lat: p.lat, lng: p.lng, done: false }] })
+                    }
+                  />
+                </div>
+                <form
+                  className="inline"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const input = e.currentTarget.elements.namedItem('wish') as HTMLInputElement
+                    if (!input.value.trim()) return
+                    up({ wishlist: [...wishes, { id: crypto.randomUUID(), name: input.value.trim(), done: false }] })
+                    input.value = ''
+                  }}
+                >
+                  <input name="wish" placeholder="Une activité, une idée (sans position)…" />
+                  <button>Ajouter</button>
+                </form>
+              </div>
+              <Suggestions step={step} />
             </div>
           )}
 

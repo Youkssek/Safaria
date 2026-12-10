@@ -239,3 +239,16 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
   .backdrop { padding: 0; }
   .modal { max-height: 100vh; height: 100%; border-radius: 0; }
 }
+
+/* Suggestions */
+.modal-body h3 { font-size: 15px; margin: 18px 0 8px; }
+.modal-body h4 { font-size: 13px; margin: 14px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.add-wish { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.suggest { list-style: none; margin: 0; padding: 0; }
+.suggest li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.suggest li div { flex: 1; min-width: 0; }
+.suggest img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
+.suggest small { display: block; color: var(--muted); }
+.suggest button { white-space: nowrap; font-size: 13px; }
+@media (max-width: 900px) { .add-wish { grid-template-columns: 1fr; } }
+.wish { cursor: pointer; }

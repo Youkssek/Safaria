@@ -93,7 +93,12 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
         d.className = `wish ${w.done ? 'done' : ''}`
         d.textContent = '★'
         d.title = `${w.name} (${s.name})`
-        markers.current.push(new maplibregl.Marker({ element: d }).setLngLat([w.lng, w.lat]).addTo(m))
+        markers.current.push(
+          new maplibregl.Marker({ element: d })
+            .setLngLat([w.lng, w.lat])
+            .setPopup(new maplibregl.Popup({ offset: 12, closeButton: false }).setText(`${w.name} — étape ${s.name}`))
+            .addTo(m),
+        )
       }
     if (trip.origin) {
       const d = document.createElement('div')
