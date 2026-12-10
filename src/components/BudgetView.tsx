@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { flag } from '../geo'
 import { getRates } from '../info'
+import { Flag } from '../countries'
 import { useStore } from '../store'
 import { emptyBudget, forecast, sumLine } from '../trip'
 import { CATS, type Budget, type Cat, type Expense } from '../types'
@@ -96,7 +96,7 @@ export function BudgetView() {
             {rows.filter((r) => r.steps.length).map((r) => (
               <tr key={r.name}>
                 <th>
-                  {flag(r.code)} {r.name || 'Pays inconnu'}
+                  <Flag code={r.code} /> {r.name || 'Pays inconnu'}
                 </th>
                 <td>{r.nights}</td>
                 {DAILY.map((k) => (
@@ -136,7 +136,7 @@ export function BudgetView() {
               return (
                 <tr key={r.name}>
                   <th>
-                    {flag(r.code)} {r.name || 'Pays inconnu'}
+                    <Flag code={r.code} /> {r.name || 'Pays inconnu'}
                   </th>
                   {(Object.keys(CATS) as Cat[]).map((c) => (
                     <td key={c}>{money(r.totals[c].planned)}</td>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { searchPlaces, type Place } from '../geo'
 
-export function PlaceSearch({ placeholder, onPick }: { placeholder: string; onPick: (p: Place) => void }) {
+export function PlaceSearch({ placeholder, onPick, countryCode }: { placeholder: string; onPick: (p: Place) => void; countryCode?: string }) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Place[] | null>(null)
   const [error, setError] = useState(false)
@@ -18,13 +18,14 @@ export function PlaceSearch({ placeholder, onPick }: { placeholder: string; onPi
         q,
         (r) => live && setResults(r),
         () => live && setError(true),
+        countryCode,
       )
     }, 350)
     return () => {
       live = false
       clearTimeout(t)
     }
-  }, [q])
+  }, [q, countryCode])
 
   return (
     <div className="search">

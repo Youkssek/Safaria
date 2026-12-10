@@ -1,3 +1,4 @@
+import { countryName } from './countries'
 import { MODES, type Leg, type Step } from './types'
 
 type Pt = { lat: number; lng: number }
@@ -64,12 +65,12 @@ export interface Place {
   lng: number
 }
 
-async function photon(q: string): Promise<Place[]> {
+async function photon(q: string, _cc?: string): Promise<Place[]> {
   const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=fr`)
   const j = await r.json()
   return (j.features ?? []).map((f: any) => ({
     name: f.properties.name ?? q,
-    country: f.properties.country ?? '',
+    country: countryName(f.properties.countrycode) ?? f.properties.country ?? '',
     countryCode: f.properties.countrycode?.toUpperCase(),
     detail: [f.properties.state, f.properties.country].filter(Boolean).join(', '),
     lat: f.geometry.coordinates[1],
@@ -78,9 +79,9 @@ async function photon(q: string): Promise<Place[]> {
 }
 
 /** Nominatim comprend les caractères chinois, le pinyin et les noms locaux. */
-async function nominatim(q: string): Promise<Place[]> {
+async function nominatim(q: string, cc?: string): Promise<Place[]> {
   const r = await fetch(
-    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=5&addressdetails=1&namedetails=1&accept-language=fr,en`,
+    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=5&addressdetails=1&namedetails=1&accept-language=fr,en${cc ? `&countrycodes=${cc.toLowerCase()}` : ''}`,
   )
   const j = await r.json()
   return j.map((x: any) => {
@@ -88,7 +89,7 @@ async function nominatim(q: string): Promise<Place[]> {
     const name = x.name || String(x.display_name).split(',')[0]
     return {
       name: local && local !== name ? `${name} (${local})` : name,
-      country: x.address?.country ?? '',
+      country: countryName(x.address?.country_code) ?? x.address?.country ?? '',
       countryCode: x.address?.country_code?.toUpperCase(),
       detail: [x.address?.state ?? x.address?.province, x.address?.country].filter(Boolean).join(', '),
       lat: +x.lat,
@@ -97,12 +98,22 @@ async function nominatim(q: string): Promise<Place[]> {
   })
 }
 
+/** Position d'une adresse saisie à la main (premier résultat), ou null si elle est introuvable. */
+export async function geocode(address: string, cc?: string): Promise<Place | null> {
+  const tries = cc ? [cc, undefined] : [undefined]
+  for (const c of tries) {
+    const r = await nominatim(address, c)
+    if (r[0]) return r[0]
+  }
+  return null
+}
+
 /** Pays d'un point de la carte (pour les étapes ajoutées au clic). */
 export async function reverseCountry(lat: number, lng: number): Promise<{ country: string; countryCode?: string }> {
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=jsonv2&zoom=3&accept-language=fr`)
     const j = await r.json()
-    return { country: j.address?.country ?? '', countryCode: j.address?.country_code?.toUpperCase() }
+    return { country: countryName(j.address?.country_code) ?? j.address?.country ?? '', countryCode: j.address?.country_code?.toUpperCase() }
   } catch {
     return { country: '' }
   }
@@ -115,13 +126,14 @@ export const flag = (code?: string) =>
  * Interroge les deux services et appelle onResults à chaque réponse :
  * le plus rapide s'affiche tout de suite, l'autre complète la liste.
  */
-export function searchPlaces(q: string, onResults: (p: Place[]) => void, onError: () => void) {
+export function searchPlaces(q: string, onResults: (p: Place[]) => void, onError: () => void, cc?: string) {
   const out: Place[] = []
   let failed = 0
   for (const service of [nominatim, photon])
-    service(q)
+    service(q, cc)
       .then((list) => {
-        for (const p of list) if (!out.some((o) => haversineKm([o.lng, o.lat], [p.lng, p.lat]) < 3)) out.push(p)
+        for (const p of list)
+          if ((!cc || p.countryCode === cc) && !out.some((o) => haversineKm([o.lng, o.lat], [p.lng, p.lat]) < 3)) out.push(p)
         onResults(out.slice(0, 8))
       })
       .catch(() => ++failed === 2 && onError())

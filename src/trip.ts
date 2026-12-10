@@ -1,3 +1,4 @@
+import { countryName } from './countries'
 import { addDays } from './geo'
 import type { Budget, Cat, Step, Trip } from './types'
 
@@ -14,15 +15,17 @@ export function arrivals(steps: Step[]) {
 export const stepColor = (i: number) => `hsl(${(i * 47) % 360} 70% 42%)`
 export const stepTint = (i: number) => `hsl(${(i * 47) % 360} 80% 90%)`
 
-export function countriesOf(steps: Step[]) {
+/** Pays du voyage, dans l'ordre de l'itinéraire, puis ceux ajoutés à la main qui n'ont pas encore de ville. */
+export function countriesOf(trip: Trip) {
   const out: { name: string; code?: string; nights: number; steps: Step[] }[] = []
-  for (const s of steps) {
-    let c = out.find((x) => x.name === s.country)
+  for (const s of trip.steps) {
+    let c = out.find((x) => (s.countryCode && x.code ? x.code === s.countryCode : x.name === s.country))
     if (!c) out.push((c = { name: s.country, code: s.countryCode, nights: 0, steps: [] }))
     c.code ??= s.countryCode
     c.nights += s.nights
     c.steps.push(s)
   }
+  for (const code of trip.countries ?? []) if (!out.some((x) => x.code === code)) out.push({ name: countryName(code) ?? code, code, nights: 0, steps: [] })
   return out
 }
 
@@ -47,7 +50,7 @@ export function forecast(trip: Trip, rates?: Record<string, number>) {
     if (!cur || cur === b.currency || !rates?.[cur] || !rates?.[b.currency]) return amount
     return (amount / rates[cur]) * rates[b.currency]
   }
-  const rows = countriesOf(trip.steps).map((c) => ({ ...c, totals: zero() }))
+  const rows = countriesOf(trip).map((c) => ({ ...c, totals: zero() }))
   const other = { name: 'Hors pays', code: undefined as string | undefined, nights: 0, steps: [] as Step[], totals: zero() }
   const add = (t: Totals, cat: Cat, amount: number, paid: boolean) => {
     t[cat].planned += amount

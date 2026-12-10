@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { flag, fmtDate, fmtDuration } from '../geo'
+import { fmtDate, fmtDuration } from '../geo'
 import { transportLinks } from '../info'
+import { ALL_COUNTRIES, Flag } from '../countries'
 import { useStore } from '../store'
 import { arrivals, dayDate } from '../trip'
 import { MODES, type Leg, type Lodging, type Mode, type Ticket } from '../types'
 import { Photos } from './Photos'
 import { Suggestions } from './Suggestions'
+import { WishForm, wishKind } from './WishForm'
 import { PlaceSearch } from './PlaceSearch'
 
 const TABS = [
@@ -53,7 +55,7 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
           <span className="num">{index + 1}</span>
           <div className="title">
             <h2>
-              {flag(step.countryCode)} {step.name}
+              <Flag code={step.countryCode} /> {step.name}
             </h2>
             <span>
               {fmtDate(dayDate(trip, day))} → {fmtDate(dayDate(trip, day + step.nights))} · {step.nights} {step.nights > 1 ? 'nuits' : 'nuit'}
@@ -87,7 +89,17 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
               </label>
               <label>
                 Pays
-                <input value={step.country} onChange={(e) => up({ country: e.target.value })} />
+                <select
+                  value={step.countryCode ?? ''}
+                  onChange={(e) => up({ countryCode: e.target.value, country: ALL_COUNTRIES.find((c) => c.code === e.target.value)?.name ?? step.country })}
+                >
+                  {!step.countryCode && <option value="">{step.country || 'À choisir'}</option>}
+                  {ALL_COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label>
                 Nuits sur place
@@ -258,7 +270,11 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
                         onChange={(e) => up({ wishlist: wishes.map((x) => (x.id === w.id ? { ...x, done: e.target.checked } : x)) })}
                       />
                       <span className={w.done ? 'done' : ''}>{w.name}</span>
-                      {w.lat != null && <span title="Affiché sur la carte">📍</span>}
+                      <span className="kind" title={wishKind(w) === 'place' ? 'Lieu' : 'Activité'}>
+                        {wishKind(w) === 'place' ? '📍' : '🎯'}
+                      </span>
+                      {w.address && <small>{w.address}</small>}
+                      {w.lat == null && <small>(pas sur la carte)</small>}
                     </label>
                     {link(w.url) && (
                       <a href={link(w.url)} target="_blank" rel="noreferrer">
@@ -271,30 +287,7 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
                   </li>
                 ))}
               </ul>
-              <h3>Ajouter</h3>
-              <div className="add-wish">
-                <div>
-                  <PlaceSearch
-                    placeholder="Un lieu précis (il sera placé sur la carte)…"
-                    onPick={(p) =>
-                      up({ wishlist: [...wishes, { id: crypto.randomUUID(), name: p.name.replace(/ \(.*\)$/, ''), lat: p.lat, lng: p.lng, done: false }] })
-                    }
-                  />
-                </div>
-                <form
-                  className="inline"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const input = e.currentTarget.elements.namedItem('wish') as HTMLInputElement
-                    if (!input.value.trim()) return
-                    up({ wishlist: [...wishes, { id: crypto.randomUUID(), name: input.value.trim(), done: false }] })
-                    input.value = ''
-                  }}
-                >
-                  <input name="wish" placeholder="Une activité, une idée (sans position)…" />
-                  <button>Ajouter</button>
-                </form>
-              </div>
+              <WishForm step={step} />
               <Suggestions step={step} />
             </div>
           )}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RATINGS, getClimate, rate, type MonthClimate } from '../climate'
-import { addDays, flag } from '../geo'
+import { addDays } from '../geo'
+import { Flag } from '../countries'
 import { useStore } from '../store'
 
 const MONTHS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.']
@@ -63,7 +64,7 @@ export function ClimateView() {
               return (
                 <tr key={s.id}>
                   <th onClick={() => select(s.id)}>
-                    <span className="num">{i + 1}</span> {flag(s.countryCode)} {s.name}
+                    <span className="num">{i + 1}</span> <Flag code={s.countryCode} /> {s.name}
                   </th>
                   {!c && <td colSpan={12} className="hint">Chargement…</td>}
                   {c === 'error' && <td colSpan={12} className="hint">Données indisponibles pour le moment</td>}

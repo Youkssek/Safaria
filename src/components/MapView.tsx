@@ -90,13 +90,14 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
       for (const w of s.wishlist ?? []) {
         if (w.lat == null || w.lng == null) continue
         const d = document.createElement('div')
-        d.className = `wish ${w.done ? 'done' : ''}`
-        d.textContent = '★'
-        d.title = `${w.name} (${s.name})`
+        const activity = (w.kind ?? 'place') === 'activity'
+        d.className = `wish ${activity ? 'activity' : 'place'} ${w.done ? 'done' : ''}`
+        d.textContent = activity ? '🎯' : '📍'
+        d.title = `${activity ? 'Activité' : 'Lieu'} : ${w.name} (${s.name})`
         markers.current.push(
           new maplibregl.Marker({ element: d })
             .setLngLat([w.lng, w.lat])
-            .setPopup(new maplibregl.Popup({ offset: 12, closeButton: false }).setText(`${w.name} — étape ${s.name}`))
+            .setPopup(new maplibregl.Popup({ offset: 12, closeButton: false }).setText(`${activity ? 'Activité' : 'Lieu'} : ${w.name}${w.address ? `, ${w.address}` : ''} — étape ${s.name}`))
             .addTo(m),
         )
       }

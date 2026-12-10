@@ -55,6 +55,9 @@ export interface Wish {
   lat?: number
   lng?: number
   url?: string
+  /** Lieu (monument, plage, adresse…) ou activité (excursion, cours…). */
+  kind?: 'place' | 'activity'
+  address?: string
   done: boolean
 }
 
@@ -84,6 +87,8 @@ export interface Budget {
 export interface Trip {
   name: string
   budget?: Budget
+  /** Codes des pays ajoutés à la main, y compris ceux qui n'ont pas encore de ville. */
+  countries?: string[]
   origin?: Origin
   startDate: string // AAAA-MM-JJ
   steps: Step[]

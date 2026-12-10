@@ -252,3 +252,27 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
 .suggest button { white-space: nowrap; font-size: 13px; }
 @media (max-width: 900px) { .add-wish { grid-template-columns: 1fr; } }
 .wish { cursor: pointer; }
+
+/* Pays */
+.flag { width: 20px; height: 14px; object-fit: cover; border-radius: 2px; vertical-align: -2px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); display: inline-block; }
+.flag.none { background: #e5e7eb; }
+.add-country { width: auto; border-radius: 99px; font-size: 13px; padding: 4px 8px; border-style: dashed; cursor: pointer; }
+.countries small { opacity: .7; }
+.mini { margin-left: auto; font-size: 11px; font-weight: 400; padding: 1px 8px; }
+.steps li.hint { list-style: none; padding: 4px 8px 8px; }
+
+/* Lieux et activités */
+.wish { width: 28px; height: 28px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 15px; text-shadow: none; box-shadow: 0 1px 4px rgba(0,0,0,.4); border: 2px solid #2563eb; }
+.wish.activity { border-color: #ea580c; border-radius: 6px; }
+.wish.done { filter: grayscale(1); opacity: .6; color: inherit; }
+.wishes small { color: var(--muted); margin-left: 6px; }
+.wishes .kind { margin-left: 4px; }
+.wish-form { display: grid; grid-template-columns: auto 1fr 1.3fr auto; gap: 8px; align-items: center; }
+.wish-form h3, .wish-form p { grid-column: 1 / -1; margin-bottom: 0; }
+.kinds { display: flex; gap: 4px; }
+.kinds label { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.kinds label.on { border-color: var(--accent); background: #fff7ed; font-weight: 600; }
+.kinds input { position: absolute; opacity: 0; width: 0; }
+.kinds label:focus-within { outline: 2px solid #2563eb; }
+.warn { color: #92400e; }
+@media (max-width: 900px) { .wish-form { grid-template-columns: 1fr; } }

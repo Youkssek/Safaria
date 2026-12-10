@@ -1,7 +1,7 @@
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
-import { flag } from '../geo'
 import { adviceUrl, getCountry, getPois, getRates, getWiki, wikivoyageUrl, type CountryInfo, type Poi, type Wiki } from '../info'
+import { Flag } from '../countries'
 import { useStore } from '../store'
 import { countriesOf } from '../trip'
 import type { Step } from '../types'
@@ -10,7 +10,7 @@ const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: n 
 
 export function InfoView() {
   const { trip, country } = useStore()
-  const countries = countriesOf(trip.steps).filter((c) => !country || c.name === country)
+  const countries = countriesOf(trip).filter((c) => !country || c.name === country)
   const steps = countries.flatMap((c) => c.steps)
   const [activeId, setActiveId] = useState<string>()
   const active = steps.find((s) => s.id === activeId) ?? steps[0]
@@ -51,7 +51,7 @@ function Country({ name, code, rates }: { name: string; code?: string; rates?: R
   return (
     <section className="country-card">
       <h3>
-        {flag(code)} {name || 'Pays inconnu'}
+        <Flag code={code} /> {name || 'Pays inconnu'}
       </h3>
       <div className="facts">
         <div>
@@ -174,7 +174,7 @@ function Places({ step }: { step: Step }) {
 
   const toggle = (p: Poi) =>
     updateStep(step.id, {
-      wishlist: saved(p) ? wishes.filter((w) => w.url !== p.url) : [...wishes, { id: crypto.randomUUID(), name: p.title, lat: p.lat, lng: p.lng, url: p.url, done: false }],
+      wishlist: saved(p) ? wishes.filter((w) => w.url !== p.url) : [...wishes, { id: crypto.randomUUID(), name: p.title, lat: p.lat, lng: p.lng, url: p.url, kind: 'place', done: false }],
     })
 
   return (

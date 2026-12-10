@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { flag, fmtDate } from '../geo'
+import { fmtDate } from '../geo'
+import { Flag } from '../countries'
 import { useStore } from '../store'
 import { arrivals, dayDate, daysBetween, isoDate, stepColor, stepTint } from '../trip'
 
@@ -95,7 +96,7 @@ export function CalendarView() {
               return (
                 <tr key={s.id}>
                   <th onClick={() => select(s.id)}>
-                    <span className="num" style={{ background: stepColor(i) }}>{i + 1}</span> {flag(s.countryCode)} {s.name}
+                    <span className="num" style={{ background: stepColor(i) }}>{i + 1}</span> <Flag code={s.countryCode} /> {s.name}
                   </th>
                   <td>
                     {i === 0 ? (
