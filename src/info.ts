@@ -66,6 +66,45 @@ export const getWiki = (name: string) =>
     return p ? { title: p.title, extract: p.extract ?? '', url: p.fullurl, thumb: p.thumbnail?.source } : null
   }), 24 * 30)
 
+export interface Poi {
+  id: string
+  title: string
+  desc?: string
+  lat: number
+  lng: number
+  url: string
+  thumb?: string
+}
+
+/** Lieux remarquables dans un rayon de 10 km (articles Wikipédia géolocalisés, en français puis en anglais). */
+export const getPois = (lat: number, lng: number) =>
+  cached<Poi[]>(`pois:${lat.toFixed(2)},${lng.toFixed(2)}`, async () => {
+    const q = (lang: string) =>
+      queued(() =>
+        fetch(
+          `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=${lat}%7C${lng}&ggsradius=10000&ggslimit=40&prop=coordinates%7Cpageimages%7Cdescription%7Cinfo&colimit=40&pilimit=40&pithumbsize=240&inprop=url`,
+        ).then((r) => r.json()),
+      ).then((j: any) =>
+        Object.values(j.query?.pages ?? {})
+          .filter((p: any) => p.coordinates?.[0])
+          .sort((a: any, b: any) => a.index - b.index)
+          .map((p: any): Poi => ({
+            id: `${lang}:${p.pageid}`,
+            title: p.title,
+            desc: p.description,
+            lat: p.coordinates[0].lat,
+            lng: p.coordinates[0].lon,
+            url: p.fullurl,
+            thumb: p.thumbnail?.source,
+          })),
+      )
+    const out = await q('fr')
+    if (out.length < 8)
+      for (const p of await q('en').catch(() => [] as Poi[]))
+        if (!out.some((o) => Math.abs(o.lat - p.lat) < 0.002 && Math.abs(o.lng - p.lng) < 0.002)) out.push(p)
+    return out.slice(0, 30)
+  }, 24 * 7)
+
 const slug = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 

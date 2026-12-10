@@ -1,4 +1,7 @@
 import { useRef, useState } from 'react'
+import { BudgetView } from './components/BudgetView'
+import { CalendarView } from './components/CalendarView'
+import { CountryFilter } from './components/CountryFilter'
 import { ClimateView } from './components/ClimateView'
 import { InfoView } from './components/InfoView'
 import { MapView } from './components/MapView'
@@ -10,14 +13,16 @@ import type { Trip } from './types'
 import { useLegs } from './useLegs'
 
 export function App() {
-  const { trip, setTrip, replaceTrip, selectedId } = useStore()
+  const { trip, setTrip, replaceTrip, selectedId, country } = useStore()
   const legs = useLegs(trip.steps, trip.origin)
-  const [tab, setTab] = useState<'map' | 'climate' | 'info'>('map')
+  const [tab, setTab] = useState<'map' | 'calendar' | 'climate' | 'budget' | 'info'>('map')
   const file = useRef<HTMLInputElement>(null)
 
-  const nights = trip.steps.reduce((n, s) => n + s.nights, 0)
-  const km = legs.reduce((n, l) => n + (l?.km ?? 0), 0)
-  const minutes = legs.reduce((n, l) => n + (l?.minutes ?? 0), 0)
+  const shown = trip.steps.map((s, i) => ({ s, leg: legs[i] })).filter(({ s }) => !country || s.country === country)
+  const nights = shown.reduce((n, { s }) => n + s.nights, 0)
+  const km = shown.reduce((n, { leg }) => n + (leg?.km ?? 0), 0)
+  const minutes = shown.reduce((n, { leg }) => n + (leg?.minutes ?? 0), 0)
+  const allNights = trip.steps.reduce((n, s) => n + s.nights, 0)
 
   const exportJson = () => {
     const a = document.createElement('a')
@@ -47,18 +52,18 @@ export function App() {
           <input type="date" value={trip.startDate} onChange={(e) => e.target.value && setTrip({ startDate: e.target.value })} />
         </label>
         <nav>
-          {([['map', 'Carte'], ['climate', 'Climat'], ['info', 'Infos utiles']] as const).map(([k, l]) => (
+          {([['map', 'Carte'], ['calendar', 'Calendrier'], ['climate', 'Climat'], ['budget', 'Dépenses'], ['info', 'Infos utiles']] as const).map(([k, l]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
               {l}
             </button>
           ))}
         </nav>
         <div className="stats">
-          <span>{trip.steps.length} étapes</span>
+          <span>{shown.length} étapes</span>
           <span>{nights} nuits</span>
           <span>{Math.round(km)} km</span>
           <span>{fmtDuration(minutes)} de trajet</span>
-          <span>retour {fmtDate(addDays(trip.startDate, nights))}</span>
+          <span>retour {fmtDate(addDays(trip.startDate, allNights))}</span>
         </div>
         <div className="actions">
           <button onClick={exportJson}>Exporter</button>
@@ -76,6 +81,7 @@ export function App() {
           />
         </div>
       </header>
+      <CountryFilter />
       <main>
         {tab === 'map' && (
           <>
@@ -85,7 +91,9 @@ export function App() {
             <MapView legs={legs} />
           </>
         )}
+        {tab === 'calendar' && <CalendarView />}
         {tab === 'climate' && <ClimateView />}
+        {tab === 'budget' && <BudgetView />}
         {tab === 'info' && <InfoView />}
         {selectedId && <StepEditor legs={legs} />}
       </main>

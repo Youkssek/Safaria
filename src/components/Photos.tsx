@@ -23,8 +23,7 @@ export function Photos({ step }: { step: Step }) {
   }
 
   return (
-    <fieldset>
-      <legend>Photos</legend>
+    <div className="photo-box">
       {ids.length > 0 && (
         <div className="photos">
           {ids.map((id) => (
@@ -55,7 +54,7 @@ export function Photos({ step }: { step: Step }) {
         />
       </label>
       <div className="hint">Les photos restent sur cet appareil ; elles ne sont pas dans le fichier exporté.</div>
-    </fieldset>
+    </div>
   )
 }
 

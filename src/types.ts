@@ -17,6 +17,8 @@ export interface Step {
   lodging?: Lodging
   /** Identifiants des photos (stockées à part, dans IndexedDB). */
   photos?: string[]
+  /** Lieux à voir / choses à faire. */
+  wishlist?: Wish[]
   notes: string
 }
 
@@ -47,8 +49,41 @@ export interface Origin {
   lng: number
 }
 
+export interface Wish {
+  id: string
+  name: string
+  lat?: number
+  lng?: number
+  url?: string
+  done: boolean
+}
+
+export const CATS = { lodging: 'Hébergement', food: 'Nourriture', transport: 'Transports', activities: 'Activités', misc: 'Divers' } as const
+export type Cat = keyof typeof CATS
+
+/** Budget par jour et par personne-voyage, dans la devise du voyage. */
+export type CountryBudget = Partial<Record<Exclude<Cat, 'transport'>, number>>
+
+export interface Expense {
+  id: string
+  label: string
+  amount: number
+  currency?: string
+  category: Cat
+  country?: string
+  paid: boolean
+}
+
+export interface Budget {
+  currency: string
+  total?: number
+  countries: Record<string, CountryBudget>
+  extras: Expense[]
+}
+
 export interface Trip {
   name: string
+  budget?: Budget
   origin?: Origin
   startDate: string // AAAA-MM-JJ
   steps: Step[]

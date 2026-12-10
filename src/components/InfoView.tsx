@@ -1,34 +1,47 @@
-import { useEffect, useState } from 'react'
+import * as maplibregl from 'maplibre-gl'
+import { useEffect, useRef, useState } from 'react'
 import { flag } from '../geo'
-import { adviceUrl, getCountry, getRates, getWiki, wikivoyageUrl, type CountryInfo, type Wiki } from '../info'
+import { adviceUrl, getCountry, getPois, getRates, getWiki, wikivoyageUrl, type CountryInfo, type Poi, type Wiki } from '../info'
 import { useStore } from '../store'
+import { countriesOf } from '../trip'
 import type { Step } from '../types'
 
+const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: n > 100 ? 0 : 2 })
+
 export function InfoView() {
-  const steps = useStore((s) => s.trip.steps)
-  const countries: { name: string; code?: string; steps: Step[] }[] = []
-  for (const s of steps) {
-    let c = countries.find((x) => x.name === s.country)
-    if (!c) countries.push((c = { name: s.country, code: s.countryCode, steps: [] }))
-    c.steps.push(s)
-  }
+  const { trip, country } = useStore()
+  const countries = countriesOf(trip.steps).filter((c) => !country || c.name === country)
+  const steps = countries.flatMap((c) => c.steps)
+  const [activeId, setActiveId] = useState<string>()
+  const active = steps.find((s) => s.id === activeId) ?? steps[0]
   const [rates, setRates] = useState<Record<string, number>>()
   useEffect(() => {
     getRates().then(setRates).catch(() => {})
   }, [])
 
   return (
-    <div className="page">
-      <h2>Infos utiles</h2>
-      <p className="hint">Informations récupérées sur internet : pays, taux de change du jour, Wikipédia. À vérifier avant le départ.</p>
-      {countries.map((c) => (
-        <Country key={c.name} {...c} rates={rates} />
-      ))}
+    <div className="page info">
+      <h2>Infos utiles{country && ` · ${country}`}</h2>
+      <p className="hint">Informations récupérées sur internet (pays, taux de change du jour, Wikipédia). À vérifier avant le départ.</p>
+      <div className="country-cards">
+        {countries.map((c) => (
+          <Country key={c.name} name={c.name} code={c.code} rates={rates} />
+        ))}
+      </div>
+      <h3>Étapes : à voir, à faire</h3>
+      <div className="info-split">
+        <div className="step-cards">
+          {steps.map((s) => (
+            <StepCard key={s.id} step={s} index={trip.steps.indexOf(s)} active={s.id === active?.id} onClick={() => setActiveId(s.id)} />
+          ))}
+        </div>
+        {active && <Places key={active.id} step={active} />}
+      </div>
     </div>
   )
 }
 
-function Country({ name, code, steps, rates }: { name: string; code?: string; steps: Step[]; rates?: Record<string, number> }) {
+function Country({ name, code, rates }: { name: string; code?: string; rates?: Record<string, number> }) {
   const [info, setInfo] = useState<CountryInfo>()
   useEffect(() => {
     if (code) getCountry(code).then(setInfo).catch(() => {})
@@ -40,22 +53,26 @@ function Country({ name, code, steps, rates }: { name: string; code?: string; st
       <h3>
         {flag(code)} {name || 'Pays inconnu'}
       </h3>
-      {info && (
-        <dl>
-          <dt>Capitale</dt>
-          <dd>{info.capital}</dd>
-          <dt>Langues</dt>
-          <dd>{info.languages.join(', ')}</dd>
-          <dt>Monnaie</dt>
-          <dd>
-            {info.currency}
-            {rate && ` · 1 € = ${fmt(rate)} ${info.currency}`}
-            {rate && usd && info.currency !== 'USD' && ` · 1 $ = ${fmt(rate / usd)} ${info.currency}`}
-          </dd>
-          <dt>Indicatif</dt>
-          <dd>+{info.phone}</dd>
-        </dl>
-      )}
+      <div className="facts">
+        <div>
+          <small>Capitale</small>
+          {info?.capital ?? '…'}
+        </div>
+        <div>
+          <small>Langues</small>
+          {info?.languages.join(', ') ?? '…'}
+        </div>
+        <div>
+          <small>Monnaie</small>
+          {info?.currency ?? '…'}
+          {rate && <em>1 € = {fmt(rate)} {info!.currency}</em>}
+          {rate && usd && info!.currency !== 'USD' && <em>1 $ = {fmt(rate / usd)} {info!.currency}</em>}
+        </div>
+        <div>
+          <small>Indicatif</small>
+          {info ? `+${info.phone}` : '…'}
+        </div>
+      </div>
       {name && (
         <p className="links">
           <a href={adviceUrl(name)} target="_blank" rel="noreferrer">
@@ -66,16 +83,11 @@ function Country({ name, code, steps, rates }: { name: string; code?: string; st
           </a>
         </p>
       )}
-      <div className="wikis">
-        {steps.map((s) => (
-          <StepWiki key={s.id} step={s} />
-        ))}
-      </div>
     </section>
   )
 }
 
-function StepWiki({ step }: { step: Step }) {
+function StepCard({ step, index, active, onClick }: { step: Step; index: number; active: boolean; onClick: () => void }) {
   const [w, setW] = useState<Wiki | null | 'error'>()
   useEffect(() => {
     let live = true
@@ -86,19 +98,22 @@ function StepWiki({ step }: { step: Step }) {
       live = false
     }
   }, [step.name])
+  const ok = w && w !== 'error' ? w : undefined
   return (
-    <article>
-      {w && w !== 'error' && w.thumb && <img src={w.thumb} alt="" />}
+    <article className={active ? 'on' : ''} onClick={onClick}>
+      {ok?.thumb && <img src={ok.thumb} alt="" />}
       <div>
-        <h4>{step.name}</h4>
+        <h4>
+          <span className="num">{index + 1}</span> {step.name}
+        </h4>
         {w === undefined && <p className="hint">Chargement…</p>}
         {w === null && <p className="hint">Pas d'article Wikipédia trouvé pour ce nom.</p>}
         {w === 'error' && <p className="hint">Wikipédia ne répond pas pour le moment.</p>}
-        {w && w !== 'error' && (
+        {ok && (
           <p>
-            {w.extract}{' '}
-            <a href={w.url} target="_blank" rel="noreferrer">
-              Wikipédia : {w.title} ↗
+            {ok.extract}{' '}
+            <a href={ok.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+              Wikipédia ↗
             </a>
           </p>
         )}
@@ -107,4 +122,86 @@ function StepWiki({ step }: { step: Step }) {
   )
 }
 
-const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: n > 100 ? 0 : 2 })
+function Places({ step }: { step: Step }) {
+  const updateStep = useStore((s) => s.updateStep)
+  const [pois, setPois] = useState<Poi[] | 'error'>()
+  const [hover, setHover] = useState<string>()
+  const el = useRef<HTMLDivElement>(null)
+  const map = useRef<maplibregl.Map | null>(null)
+  const wishes = step.wishlist ?? []
+  const saved = (p: Poi) => wishes.some((w) => w.url === p.url)
+
+  useEffect(() => {
+    let live = true
+    getPois(step.lat, step.lng)
+      .then((x) => live && setPois(x))
+      .catch(() => live && setPois('error'))
+    return () => {
+      live = false
+    }
+  }, [step.lat, step.lng])
+
+  useEffect(() => {
+    const m = new maplibregl.Map({ container: el.current!, style: 'https://tiles.openfreemap.org/styles/liberty', center: [step.lng, step.lat], zoom: 11 })
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
+    map.current = m
+    return () => m.remove()
+  }, [step.lat, step.lng])
+
+  const list = Array.isArray(pois) ? pois : []
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const home = document.createElement('div')
+    home.className = 'marker selected'
+    home.textContent = '★'
+    home.title = step.name
+    const ms = [new maplibregl.Marker({ element: home }).setLngLat([step.lng, step.lat]).addTo(m)]
+    const b = new maplibregl.LngLatBounds([step.lng, step.lat], [step.lng, step.lat])
+    list.forEach((p, i) => {
+      const d = document.createElement('div')
+      d.className = `marker poi ${hover === p.id ? 'hover' : ''} ${saved(p) ? 'saved' : ''}`
+      d.textContent = String(i + 1)
+      d.title = p.title
+      d.onmouseenter = () => setHover(p.id)
+      ms.push(new maplibregl.Marker({ element: d }).setLngLat([p.lng, p.lat]).addTo(m))
+      b.extend([p.lng, p.lat])
+    })
+    if (list.length && !hover) m.fitBounds(b, { padding: 40, maxZoom: 14, animate: false })
+    return () => ms.forEach((x) => x.remove())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pois, hover, wishes.length])
+
+  const toggle = (p: Poi) =>
+    updateStep(step.id, {
+      wishlist: saved(p) ? wishes.filter((w) => w.url !== p.url) : [...wishes, { id: crypto.randomUUID(), name: p.title, lat: p.lat, lng: p.lng, url: p.url, done: false }],
+    })
+
+  return (
+    <section className="places">
+      <h4>Autour de {step.name}</h4>
+      <div className="mini-map" ref={el} />
+      {pois === undefined && <p className="hint">Recherche des lieux à visiter…</p>}
+      {pois === 'error' && <p className="hint">Wikipédia ne répond pas pour le moment : réessayez dans quelques minutes.</p>}
+      {Array.isArray(pois) && pois.length === 0 && <p className="hint">Aucun lieu répertorié dans un rayon de 10 km.</p>}
+      {list.length > 0 && <p className="hint">Lieux répertoriés par Wikipédia dans un rayon de 10 km. ☆ les ajoute à la liste « À voir, à faire » de l'étape.</p>}
+      <ol>
+        {list.map((p, i) => (
+          <li key={p.id} className={hover === p.id ? 'hover' : ''} onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover(undefined)}>
+            <span className="num">{i + 1}</span>
+            {p.thumb && <img src={p.thumb} alt="" />}
+            <div>
+              <a href={p.url} target="_blank" rel="noreferrer">
+                {p.title}
+              </a>
+              {p.desc && <small>{p.desc}</small>}
+            </div>
+            <button className={saved(p) ? 'on' : ''} onClick={() => toggle(p)} aria-label={saved(p) ? `Retirer ${p.title} de la liste` : `Ajouter ${p.title} à la liste`}>
+              {saved(p) ? '★' : '☆'}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}

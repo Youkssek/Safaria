@@ -7,6 +7,9 @@ import type { Step, Trip } from './types'
 interface State {
   trip: Trip
   selectedId: string | null
+  /** Vue par pays : nom du pays affiché, ou null pour tout le voyage. */
+  country: string | null
+  setCountry: (c: string | null) => void
   select: (id: string | null) => void
   setTrip: (patch: Partial<Trip>) => void
   addStep: (s: Omit<Step, 'id' | 'nights' | 'mode' | 'notes'>) => void
@@ -21,6 +24,8 @@ export const useStore = create<State>()(
     (set) => ({
       trip: seedTrip(),
       selectedId: null,
+      country: null,
+      setCountry: (country) => set({ country }),
       select: (selectedId) => set({ selectedId }),
       setTrip: (patch) => set((s) => ({ trip: { ...s.trip, ...patch } })),
       addStep: (p) =>
@@ -42,7 +47,7 @@ export const useStore = create<State>()(
           steps.splice(to, 0, x)
           return { trip: { ...s.trip, steps } }
         }),
-      replaceTrip: (trip) => set({ trip, selectedId: null }),
+      replaceTrip: (trip) => set({ trip, selectedId: null, country: null }),
     }),
     {
       name: 'safaria-trip',

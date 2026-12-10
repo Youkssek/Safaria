@@ -13,7 +13,7 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
   const markers = useRef<maplibregl.Marker[]>([])
   const ready = useRef(false)
   const fitted = useRef(false)
-  const { trip, selectedId } = useStore()
+  const { trip, selectedId, country } = useStore()
 
   useEffect(() => {
     const m = new maplibregl.Map({
@@ -72,7 +72,7 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
     markers.current.forEach((x) => x.remove())
     markers.current = trip.steps.map((s, i) => {
       const d = document.createElement('div')
-      d.className = `marker ${s.id === selectedId ? 'selected' : ''}`
+      d.className = `marker ${s.id === selectedId ? 'selected' : ''} ${country && s.country !== country ? 'dim' : ''}`
       d.textContent = String(i + 1)
       d.title = s.name
       d.onclick = (e) => {
@@ -86,6 +86,15 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
       })
       return mk
     })
+    for (const s of trip.steps)
+      for (const w of s.wishlist ?? []) {
+        if (w.lat == null || w.lng == null) continue
+        const d = document.createElement('div')
+        d.className = `wish ${w.done ? 'done' : ''}`
+        d.textContent = '★'
+        d.title = `${w.name} (${s.name})`
+        markers.current.push(new maplibregl.Marker({ element: d }).setLngLat([w.lng, w.lat]).addTo(m))
+      }
     if (trip.origin) {
       const d = document.createElement('div')
       d.className = 'marker origin'
@@ -99,7 +108,7 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
       m.fitBounds(b, { padding: 60, animate: false })
       fitted.current = true
     }
-  }, [trip.steps, trip.origin, selectedId])
+  }, [trip.steps, trip.origin, selectedId, country])
 
   // Tracés
   useEffect(() => {
@@ -122,6 +131,21 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
     if (ready.current) draw()
     else m.once('load', draw)
   }, [trip.steps, trip.origin, legs])
+
+  // Vue par pays : cadrage sur les étapes du pays choisi
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    const pts = trip.steps.filter((s) => !country || s.country === country)
+    if (!pts.length) return
+    const b = new maplibregl.LngLatBounds()
+    pts.forEach((s) => b.extend([s.lng, s.lat]))
+    map.current!.fitBounds(b, { padding: 70, maxZoom: 11 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [country])
 
   // Recentrage sur l'étape sélectionnée
   useEffect(() => {

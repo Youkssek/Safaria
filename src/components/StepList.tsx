@@ -8,7 +8,7 @@ import { useStore } from '../store'
 import { MODES, type Leg, type Step } from '../types'
 
 export function StepList({ legs }: { legs: (Leg | null)[] }) {
-  const { trip, moveStep } = useStore()
+  const { trip, moveStep, country } = useStore()
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
   let day = 0
   return (
@@ -27,6 +27,7 @@ export function StepList({ legs }: { legs: (Leg | null)[] }) {
             {trip.steps.map((s, i) => {
               const arrival = addDays(trip.startDate, day)
               day += s.nights
+              if (country && s.country !== country) return null
               const newCountry = i === 0 || trip.steps[i - 1].country !== s.country
               let n = 0
               if (newCountry) for (let j = i; j < trip.steps.length && trip.steps[j].country === s.country; j++) n += trip.steps[j].nights

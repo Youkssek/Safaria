@@ -6,7 +6,7 @@ import { useStore } from '../store'
 const MONTHS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.']
 
 export function ClimateView() {
-  const { trip, select } = useStore()
+  const { trip, select, country } = useStore()
   const [data, setData] = useState<Record<string, MonthClimate[] | 'error'>>({})
 
   const sig = trip.steps.map((s) => `${s.id}:${s.lat.toFixed(1)},${s.lng.toFixed(1)}`).join('|')
@@ -29,7 +29,7 @@ export function ClimateView() {
   let day = 0
   return (
     <div className="page">
-      <h2>Climat par étape</h2>
+      <h2>Climat par étape{country && ` · ${country}`}</h2>
       <p className="hint">
         Moyennes mensuelles 2021-2025 (source : Open-Meteo). Dans chaque case : température maximale moyenne et pluie du mois. Les cases
         encadrées sont les mois où vous êtes sur place.
@@ -58,6 +58,7 @@ export function ClimateView() {
               const to = addDays(trip.startDate, day)
               const stay = new Set<number>()
               for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) stay.add(d.getMonth())
+              if (country && s.country !== country) return null
               const c = data[s.id]
               return (
                 <tr key={s.id}>
