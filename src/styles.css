@@ -428,3 +428,31 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
 .impact li { margin: 3px 0; }
 .impact .warn { margin: 8px 0 0; font-weight: 600; }
 @media (max-width: 760px) { .modal.small { width: 100%; } }
+
+/* Compte */
+.account-btn { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #9ca3af; display: inline-block; }
+.dot.ok { background: #16a34a; } .dot.busy { background: #2563eb; } .dot.warn { background: #f59e0b; }
+.gate { height: 100dvh; display: grid; place-items: center; background: var(--bg); padding: 16px; }
+.gate-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 28px; width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+.gate-card .logo { align-self: flex-start; font-size: 20px; }
+.gate-card p { margin: 0; }
+.login { display: flex; flex-direction: column; gap: 12px; }
+.login label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.login input { font-size: 16px; padding: 9px 10px; color: var(--ink); }
+.login-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.linklike { border: 0; background: none; color: #1d4ed8; text-decoration: underline; padding: 0; font-size: 13px; text-align: left; min-height: 0; }
+.linklike:hover { background: none; }
+.err { color: #b91c1c; font-size: 13px; margin: 0; }
+.ok { color: #166534; font-size: 13px; margin: 0; }
+.account .state { border-radius: 10px; padding: 10px 12px; margin: 0 0 6px; font-size: 14px; }
+.account .state.ok { background: #dcfce7; }
+.account .state.warn { background: #fef3c7; color: #78350f; }
+.account .state p { margin: 0 0 8px; }
+.trip-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.trip-list li { display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.trip-list li.on { background: #fff7ed; }
+.trip-list li div { flex: 1; min-width: 0; }
+.trip-list small { display: block; color: var(--muted); }
+.danger-mini { border-color: #fecaca; padding: 4px 8px; }
+@media (max-width: 760px) { .account-btn { padding: 0 8px; font-size: 12px; flex-shrink: 0; } }

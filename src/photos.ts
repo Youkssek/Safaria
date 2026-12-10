@@ -1,3 +1,5 @@
+import { downloadPhoto, removePhoto, uploadPhoto } from './cloud'
+
 /** Photos stockées dans IndexedDB (le stockage simple du navigateur est trop petit pour des images). */
 const open = () =>
   new Promise<IDBDatabase>((res, rej) => {
@@ -16,8 +18,21 @@ const run = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   })
 }
 
-export const getPhoto = (id: string) => run<Blob | undefined>('readonly', (s) => s.get(id))
-export const deletePhoto = (id: string) => run('readwrite', (s) => s.delete(id))
+export const getLocalPhoto = (id: string) => run<Blob | undefined>('readonly', (s) => s.get(id))
+
+/** Photo de l'appareil ; à défaut, elle est téléchargée depuis le compte puis gardée sur l'appareil. */
+export async function getPhoto(id: string): Promise<Blob | undefined> {
+  const local = await getLocalPhoto(id)
+  if (local) return local
+  const remote = await downloadPhoto(id).catch(() => undefined)
+  if (remote) await run('readwrite', (s) => s.put(remote, id))
+  return remote
+}
+
+export async function deletePhoto(id: string) {
+  await run('readwrite', (s) => s.delete(id))
+  void removePhoto(id).catch(() => {})
+}
 
 /** Réduit l'image (1600 px max, JPEG) puis l'enregistre ; renvoie son identifiant. */
 export async function addPhoto(file: File): Promise<string> {
@@ -30,5 +45,6 @@ export async function addPhoto(file: File): Promise<string> {
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/jpeg', 0.85))
   const id = crypto.randomUUID()
   await run('readwrite', (s) => s.put(blob, id))
+  void uploadPhoto(id, blob).catch(() => {})
   return id
 }

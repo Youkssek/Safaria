@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { AccountButton, LoginGate } from './components/Account'
 import { BudgetView } from './components/BudgetView'
 import { CalendarView } from './components/CalendarView'
 import { CountryFilter } from './components/CountryFilter'
@@ -47,6 +48,7 @@ export function App() {
   }
 
   return (
+    <LoginGate>
     <div className="app">
       <UpdateBanner />
       <header>
@@ -70,6 +72,7 @@ export function App() {
             </button>
           ))}
         </nav>
+        <AccountButton />
         <button className="menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu du voyage">
           ⋯
         </button>
@@ -125,5 +128,6 @@ export function App() {
         {selectedId && <StepEditor legs={legs} />}
       </main>
     </div>
+    </LoginGate>
   )
 }
