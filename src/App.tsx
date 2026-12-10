@@ -5,6 +5,7 @@ import { CountryFilter } from './components/CountryFilter'
 import { ClimateView } from './components/ClimateView'
 import { InfoView } from './components/InfoView'
 import { MapView } from './components/MapView'
+import { UpdateBanner } from './components/UpdateBanner'
 import { StepEditor } from './components/StepEditor'
 import { StepList } from './components/StepList'
 import { addDays, fmtDate, fmtDuration } from './geo'
@@ -44,6 +45,7 @@ export function App() {
 
   return (
     <div className="app">
+      <UpdateBanner />
       <header>
         <strong className="logo">Safaria</strong>
         <input className="trip-name" value={trip.name} onChange={(e) => setTrip({ name: e.target.value })} aria-label="Nom du voyage" />
