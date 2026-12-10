@@ -1,0 +1,123 @@
+import { MODES, type Leg, type Step } from './types'
+
+const R = 6371
+const rad = (d: number) => (d * Math.PI) / 180
+
+export function haversineKm(a: [number, number], b: [number, number]) {
+  const dLat = rad(b[1] - a[1])
+  const dLng = rad(b[0] - a[0])
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
+}
+
+const cache = new Map<string, Promise<Leg>>()
+const key = (a: Step, b: Step) => `${a.lat},${a.lng}>${b.lat},${b.lng}:${MODES[b.mode].road ? 'road' : 'line'}`
+
+function straight(a: Step, b: Step): Leg {
+  const coords: [number, number][] = [
+    [a.lng, a.lat],
+    [b.lng, b.lat],
+  ]
+  return { km: haversineKm(coords[0], coords[1]), minutes: 0, coords, routed: false }
+}
+
+/** Tracé entre deux étapes. Suit la route (OSRM) pour les modes terrestres, ligne droite sinon. */
+export function getLeg(a: Step, b: Step): Promise<Leg> {
+  const k = key(a, b)
+  let p = cache.get(k)
+  if (!p) {
+    p = fetchLeg(a, b)
+    cache.set(k, p)
+  }
+  return p.then((leg) => withDuration(leg, b))
+}
+
+async function fetchLeg(a: Step, b: Step): Promise<Leg> {
+  if (!MODES[b.mode].road) return straight(a, b)
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=simplified&geometries=geojson`
+    const r = await fetch(url)
+    const j = await r.json()
+    const route = j.routes?.[0]
+    if (!route) throw new Error('no route')
+    return { km: route.distance / 1000, minutes: 0, coords: route.geometry.coordinates, routed: true }
+  } catch {
+    cache.delete(key(a, b)) // on réessaiera au prochain rendu
+    return straight(a, b)
+  }
+}
+
+function withDuration(leg: Leg, to: Step): Leg {
+  const m = MODES[to.mode]
+  const est = (leg.km / m.kmh) * 60 + (to.mode === 'plane' ? 120 : 0)
+  return { ...leg, minutes: to.durationOverrideMin ?? est }
+}
+
+export interface Place {
+  name: string
+  country: string
+  detail: string
+  lat: number
+  lng: number
+}
+
+async function photon(q: string): Promise<Place[]> {
+  const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lang=fr`)
+  const j = await r.json()
+  return (j.features ?? []).map((f: any) => ({
+    name: f.properties.name ?? q,
+    country: f.properties.country ?? '',
+    detail: [f.properties.state, f.properties.country].filter(Boolean).join(', '),
+    lat: f.geometry.coordinates[1],
+    lng: f.geometry.coordinates[0],
+  }))
+}
+
+/** Nominatim comprend les caractères chinois, le pinyin et les noms locaux. */
+async function nominatim(q: string): Promise<Place[]> {
+  const r = await fetch(
+    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=5&addressdetails=1&namedetails=1&accept-language=fr,en`,
+  )
+  const j = await r.json()
+  return j.map((x: any) => {
+    const local = x.namedetails?.name
+    const name = x.name || String(x.display_name).split(',')[0]
+    return {
+      name: local && local !== name ? `${name} (${local})` : name,
+      country: x.address?.country ?? '',
+      detail: [x.address?.state ?? x.address?.province, x.address?.country].filter(Boolean).join(', '),
+      lat: +x.lat,
+      lng: +x.lon,
+    }
+  })
+}
+
+/**
+ * Interroge les deux services et appelle onResults à chaque réponse :
+ * le plus rapide s'affiche tout de suite, l'autre complète la liste.
+ */
+export function searchPlaces(q: string, onResults: (p: Place[]) => void, onError: () => void) {
+  const out: Place[] = []
+  let failed = 0
+  for (const service of [nominatim, photon])
+    service(q)
+      .then((list) => {
+        for (const p of list) if (!out.some((o) => haversineKm([o.lng, o.lat], [p.lng, p.lat]) < 3)) out.push(p)
+        onResults(out.slice(0, 8))
+      })
+      .catch(() => ++failed === 2 && onError())
+}
+
+export function fmtDuration(min: number) {
+  const h = Math.floor(min / 60)
+  const m = Math.round(min % 60)
+  return h ? `${h} h ${m ? m + ' min' : ''}`.trim() : `${m} min`
+}
+
+export function addDays(iso: string, days: number) {
+  const d = new Date(iso + 'T12:00:00')
+  d.setDate(d.getDate() + days)
+  return d
+}
+
+export const fmtDate = (d: Date) => d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })

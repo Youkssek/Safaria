@@ -1,0 +1,123 @@
+import * as maplibregl from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+
+maplibregl.setWorkerUrl(workerUrl)
+import { useEffect, useRef } from 'react'
+import { useStore } from '../store'
+import { MODES, type Leg } from '../types'
+
+export function MapView({ legs }: { legs: (Leg | null)[] }) {
+  const el = useRef<HTMLDivElement>(null)
+  const map = useRef<maplibregl.Map | null>(null)
+  const markers = useRef<maplibregl.Marker[]>([])
+  const ready = useRef(false)
+  const fitted = useRef(false)
+  const { trip, selectedId } = useStore()
+
+  useEffect(() => {
+    const m = new maplibregl.Map({
+      container: el.current!,
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [105, 12.5],
+      zoom: 6,
+    })
+    m.addControl(new maplibregl.NavigationControl(), 'top-left')
+    m.addControl(new maplibregl.ScaleControl(), 'bottom-right')
+    m.on('load', () => {
+      m.addSource('legs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      m.addLayer({
+        id: 'legs-casing',
+        type: 'line',
+        source: 'legs',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#fff', 'line-width': 6 },
+      })
+      m.addLayer({
+        id: 'legs',
+        type: 'line',
+        source: 'legs',
+        filter: ['==', ['get', 'dashed'], false],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 },
+      })
+      m.addLayer({
+        id: 'legs-dashed',
+        type: 'line',
+        source: 'legs',
+        filter: ['==', ['get', 'dashed'], true],
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-dasharray': [2, 2] },
+      })
+      ready.current = true
+    })
+    m.on('contextmenu', (e: maplibregl.MapMouseEvent) => {
+      const name = prompt('Nom de la nouvelle étape ?')
+      if (name?.trim()) useStore.getState().addStep({ name: name.trim(), country: '', lat: +e.lngLat.lat.toFixed(5), lng: +e.lngLat.lng.toFixed(5) })
+    })
+    map.current = m
+    const ro = new ResizeObserver(() => m.resize())
+    ro.observe(el.current!)
+    return () => {
+      ro.disconnect()
+      m.remove()
+    }
+  }, [])
+
+  // Repères
+  useEffect(() => {
+    const m = map.current!
+    markers.current.forEach((x) => x.remove())
+    markers.current = trip.steps.map((s, i) => {
+      const d = document.createElement('div')
+      d.className = `marker ${s.id === selectedId ? 'selected' : ''}`
+      d.textContent = String(i + 1)
+      d.title = s.name
+      d.onclick = (e) => {
+        e.stopPropagation()
+        useStore.getState().select(s.id)
+      }
+      const mk = new maplibregl.Marker({ element: d, draggable: true }).setLngLat([s.lng, s.lat]).addTo(m)
+      mk.on('dragend', () => {
+        const p = mk.getLngLat()
+        useStore.getState().updateStep(s.id, { lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5) })
+      })
+      return mk
+    })
+    if (!fitted.current && trip.steps.length > 1) {
+      const b = new maplibregl.LngLatBounds()
+      trip.steps.forEach((s) => b.extend([s.lng, s.lat]))
+      m.fitBounds(b, { padding: 60, animate: false })
+      fitted.current = true
+    }
+  }, [trip.steps, selectedId])
+
+  // Tracés
+  useEffect(() => {
+    const m = map.current!
+    const draw = () => {
+      const features = trip.steps.flatMap((s, i) => {
+        const leg = legs[i]
+        const prev = trip.steps[i - 1]
+        if (!prev) return []
+        return [
+          {
+            type: 'Feature' as const,
+            properties: { color: MODES[s.mode].color, dashed: !leg?.routed },
+            geometry: { type: 'LineString' as const, coordinates: leg?.coords ?? [[prev.lng, prev.lat], [s.lng, s.lat]] },
+          },
+        ]
+      })
+      ;(m.getSource('legs') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features })
+    }
+    if (ready.current) draw()
+    else m.once('load', draw)
+  }, [trip.steps, legs])
+
+  // Recentrage sur l'étape sélectionnée
+  useEffect(() => {
+    const s = trip.steps.find((x) => x.id === selectedId)
+    if (s) map.current!.easeTo({ center: [s.lng, s.lat] })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId])
+
+  return <div className="map" ref={el} />
+}
