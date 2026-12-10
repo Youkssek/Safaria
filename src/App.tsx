@@ -17,6 +17,9 @@ export function App() {
   const { trip, setTrip, replaceTrip, selectedId, country } = useStore()
   const legs = useLegs(trip.steps, trip.origin)
   const [tab, setTab] = useState<'map' | 'calendar' | 'climate' | 'budget' | 'info'>('map')
+  const [menu, setMenu] = useState(false)
+  // Sur téléphone, l'onglet Carte montre soit la liste, soit la carte, en plein écran
+  const [pane, setPane] = useState<'list' | 'map'>('list')
   const file = useRef<HTMLInputElement>(null)
 
   const shown = trip.steps.map((s, i) => ({ s, leg: legs[i] })).filter(({ s }) => !country || s.country === country)
@@ -49,17 +52,35 @@ export function App() {
       <header>
         <strong className="logo">Safaria</strong>
         <input className="trip-name" value={trip.name} onChange={(e) => setTrip({ name: e.target.value })} aria-label="Nom du voyage" />
-        <label>
-          Départ
-          <input type="date" value={trip.startDate} onChange={(e) => e.target.value && setTrip({ startDate: e.target.value })} />
-        </label>
         <nav>
-          {([['map', 'Carte'], ['calendar', 'Calendrier'], ['climate', 'Climat'], ['budget', 'Dépenses'], ['info', 'Infos utiles']] as const).map(([k, l]) => (
+          {(
+            [
+              ['map', 'Carte', '🗺️'],
+              ['calendar', 'Calendrier', '📅'],
+              ['climate', 'Climat', '☀️'],
+              ['budget', 'Dépenses', '💶'],
+              ['info', 'Infos utiles', '💡'],
+            ] as const
+          ).map(([k, l, ico]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+              <span className="ico" aria-hidden>
+                {ico}
+              </span>
               {l}
             </button>
           ))}
         </nav>
+        <button className="menu-btn" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu du voyage">
+          ⋯
+        </button>
+        <div className="mini-stats">
+          {shown.length} étapes · {nights} nuits · {Math.round(km)} km · retour {fmtDate(addDays(trip.startDate, allNights))}
+        </div>
+        <div className={`header-extra ${menu ? 'open' : ''}`}>
+        <label>
+          Départ
+          <input type="date" value={trip.startDate} onChange={(e) => e.target.value && setTrip({ startDate: e.target.value })} />
+        </label>
         <div className="stats">
           <span>{shown.length} étapes</span>
           <span>{nights} nuits</span>
@@ -82,11 +103,15 @@ export function App() {
             }}
           />
         </div>
+        </div>
       </header>
       <CountryFilter />
-      <main>
+      <main className={tab === 'map' ? `pane-${pane}` : ''}>
         {tab === 'map' && (
           <>
+            <button className="pane-switch" onClick={() => setPane(pane === 'list' ? 'map' : 'list')}>
+              {pane === 'list' ? '🗺️ Voir la carte' : '☰ Voir la liste'}
+            </button>
             <aside>
               <StepList legs={legs} />
             </aside>

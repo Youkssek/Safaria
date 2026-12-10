@@ -122,8 +122,7 @@ function AddStep() {
         onPick={(p) => addStep({ name: p.name.replace(/ \(.*\)$/, ''), country: p.country, countryCode: p.countryCode, lat: p.lat, lng: p.lng })}
       />
       <div className="hint">
-        La ville se range automatiquement avec les autres villes de son pays. Astuce : clic droit (ou appui long) sur la carte pour ajouter une étape à cet
-        endroit.
+        La ville se range automatiquement avec les autres villes de son pays. Sur ordinateur, un clic droit sur la carte ajoute aussi une étape à cet endroit.
       </div>
     </div>
   )

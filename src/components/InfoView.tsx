@@ -32,7 +32,11 @@ export function InfoView() {
       <div className="info-split">
         <div className="step-cards">
           {steps.map((s) => (
-            <StepCard key={s.id} step={s} index={trip.steps.indexOf(s)} active={s.id === active?.id} onClick={() => setActiveId(s.id)} />
+            <StepCard key={s.id} step={s} index={trip.steps.indexOf(s)} active={s.id === active?.id} onClick={() => {
+                setActiveId(s.id)
+                // sur téléphone le panneau est sous la liste : on y descend
+                if (window.matchMedia('(max-width: 900px)').matches) setTimeout(() => document.querySelector('.places')?.scrollIntoView({ behavior: 'smooth' }), 50)
+              }} />
           ))}
         </div>
         {active && <Places key={active.id} step={active} />}

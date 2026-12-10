@@ -82,7 +82,7 @@ export function BudgetView() {
 
       <h3>Budget journalier par pays</h3>
       <div className="table-wrap">
-        <table>
+        <table className="daily">
           <thead>
             <tr>
               <th>Pays</th>
@@ -98,9 +98,9 @@ export function BudgetView() {
                 <th>
                   <Flag code={r.code} /> {r.name || 'Pays inconnu'}
                 </th>
-                <td>{r.nights}</td>
+                <td data-label="Nuits">{r.nights}</td>
                 {DAILY.map((k) => (
-                  <td key={k}>
+                  <td key={k} data-label={DAILY_LABEL[k]}>
                     <input
                       type="number"
                       min={0}

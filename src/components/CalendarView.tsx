@@ -98,21 +98,21 @@ export function CalendarView() {
                   <th onClick={() => select(s.id)}>
                     <span className="num" style={{ background: stepColor(i) }}>{i + 1}</span> <Flag code={s.countryCode} /> {s.name}
                   </th>
-                  <td>
+                  <td data-label="Arrivée">
                     {i === 0 ? (
                       <input type="date" value={trip.startDate} onChange={(e) => e.target.value && setTrip({ startDate: e.target.value })} aria-label="Date de départ du voyage" />
                     ) : (
                       fmtDate(dayDate(trip, arr[i]))
                     )}
                   </td>
-                  <td>
+                  <td data-label="Nuits">
                     <div className="nights">
                       <button onClick={() => updateStep(s.id, { nights: Math.max(0, s.nights - 1) })} aria-label="Une nuit de moins">−</button>
                       <span>{s.nights}</span>
                       <button onClick={() => updateStep(s.id, { nights: s.nights + 1 })} aria-label="Une nuit de plus">+</button>
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Départ">
                     <input
                       type="date"
                       min={a}
