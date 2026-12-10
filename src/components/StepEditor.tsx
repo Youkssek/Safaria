@@ -119,7 +119,6 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
                 Notes
                 <textarea rows={7} value={step.notes} onChange={(e) => up({ notes: e.target.value })} />
               </label>
-              <div className="hint wide">Le repère peut aussi être déplacé directement sur la carte.</div>
             </div>
           )}
 

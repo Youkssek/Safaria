@@ -1,9 +1,9 @@
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { addDays, fmtDate, fmtDuration } from '../geo'
-import { PlaceSearch } from './PlaceSearch'
+import { AddStepDialog } from './AddStepDialog'
 import { Flag } from '../countries'
 import { useStore } from '../store'
 import { countriesOf } from '../trip'
@@ -12,10 +12,15 @@ import { MODES, type Leg, type Step } from '../types'
 export function StepList({ legs }: { legs: (Leg | null)[] }) {
   const { trip, moveStep, country, removeCountry } = useStore()
   const empty = countriesOf(trip).filter((c) => c.steps.length === 0 && (!country || c.name === country))
+  const [adding, setAdding] = useState(false)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
   let day = 0
   return (
     <>
+      <button className="add-step" onClick={() => setAdding(true)}>
+        ＋ Ajouter une étape
+      </button>
+      {adding && <AddStepDialog onClose={() => setAdding(false)} />}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -53,13 +58,13 @@ export function StepList({ legs }: { legs: (Leg | null)[] }) {
                     Retirer
                   </button>
                 </li>
-                <li className="hint">Aucune ville pour l'instant : sélectionnez ce pays dans la barre du haut, puis cherchez une ville ci-dessous.</li>
+                <li className="hint">Aucune ville pour l'instant : utilisez le bouton « Ajouter une étape ».</li>
               </Fragment>
             ))}
           </ol>
         </SortableContext>
       </DndContext>
-      <AddStep />
+
     </>
   )
 }
@@ -108,22 +113,5 @@ function Row({ step, index, leg, arrival }: { step: Step; index: number; leg: Le
         </div>
       </div>
     </li>
-  )
-}
-
-function AddStep() {
-  const { addStep, country, trip } = useStore()
-  const code = country ? countriesOf(trip).find((c) => c.name === country)?.code : undefined
-  return (
-    <div className="add">
-      <PlaceSearch
-        countryCode={code}
-        placeholder={country ? `Ajouter une ville : ${country}…` : "Ajouter une ville, un lieu, dans n'importe quel pays…"}
-        onPick={(p) => addStep({ name: p.name.replace(/ \(.*\)$/, ''), country: p.country, countryCode: p.countryCode, lat: p.lat, lng: p.lng })}
-      />
-      <div className="hint">
-        La ville se range automatiquement avec les autres villes de son pays. Sur ordinateur, un clic droit sur la carte ajoute aussi une étape à cet endroit.
-      </div>
-    </div>
   )
 }

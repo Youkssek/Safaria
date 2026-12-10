@@ -15,11 +15,18 @@ interface State {
   removeCountry: (code: string) => void
   select: (id: string | null) => void
   setTrip: (patch: Partial<Trip>) => void
-  addStep: (s: Omit<Step, 'id' | 'nights' | 'mode' | 'notes'>) => void
+  /** `at` = position dans l'itinéraire ; sans elle, la ville se range après la dernière ville de son pays. */
+  addStep: (s: Omit<Step, 'id' | 'nights' | 'mode' | 'notes'>, opts?: { nights?: number; mode?: Step['mode']; at?: number }) => void
   updateStep: (id: string, patch: Partial<Step>) => void
   removeStep: (id: string) => void
   moveStep: (from: number, to: number) => void
   replaceTrip: (t: Trip) => void
+}
+
+/** Position par défaut d'une nouvelle ville : après la dernière ville du même pays, sinon en fin de voyage. */
+export function defaultPosition(steps: Step[], p: { country: string; countryCode?: string }) {
+  const last = steps.map((x) => (p.countryCode && x.countryCode ? x.countryCode === p.countryCode : x.country === p.country)).lastIndexOf(true)
+  return last === -1 ? steps.length : last + 1
 }
 
 export const useStore = create<State>()(
@@ -38,14 +45,12 @@ export const useStore = create<State>()(
       select: (selectedId) => set({ selectedId }),
       setTrip: (patch) => set((s) => ({ trip: { ...s.trip, ...patch } })),
       // Une ville se range avec les autres villes de son pays ; un pays nouveau se place à la fin.
-      addStep: (p) =>
+      addStep: (p, opts) =>
         set((s) => {
-          const step: Step = { ...normalizeCountry(p), id: crypto.randomUUID(), nights: 1, mode: 'bus', notes: '' }
+          const step: Step = { ...normalizeCountry(p), id: crypto.randomUUID(), nights: opts?.nights ?? 1, mode: opts?.mode ?? 'bus', notes: '' }
           const steps = [...s.trip.steps]
-          const same = (x: Step) => (step.countryCode && x.countryCode ? x.countryCode === step.countryCode : x.country === step.country)
-          const last = steps.map(same).lastIndexOf(true)
-          steps.splice(last === -1 ? steps.length : last + 1, 0, step)
-          return { trip: { ...s.trip, steps }, selectedId: step.id, country: s.country ? step.country : null }
+          steps.splice(opts?.at ?? defaultPosition(steps, step), 0, step)
+          return { trip: { ...s.trip, steps }, country: s.country ? step.country : null }
         }),
       updateStep: (id, patch) =>
         set((s) => ({ trip: { ...s.trip, steps: s.trip.steps.map((x) => (x.id === id ? { ...x, ...patch } : x)) } })),

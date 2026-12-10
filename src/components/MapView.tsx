@@ -3,7 +3,6 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
 maplibregl.setWorkerUrl(workerUrl)
 import { useEffect, useRef } from 'react'
-import { reverseCountry } from '../geo'
 import { useStore } from '../store'
 import { MODES, type Leg } from '../types'
 
@@ -50,13 +49,6 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
       })
       ready.current = true
     })
-    m.on('contextmenu', (e: maplibregl.MapMouseEvent) => {
-      const name = prompt('Nom de la nouvelle étape ?')
-      if (!name?.trim()) return
-      const lat = +e.lngLat.lat.toFixed(5)
-      const lng = +e.lngLat.lng.toFixed(5)
-      reverseCountry(lat, lng).then((c) => useStore.getState().addStep({ name: name.trim(), ...c, lat, lng }))
-    })
     map.current = m
     const ro = new ResizeObserver(() => m.resize())
     ro.observe(el.current!)
@@ -79,11 +71,8 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
         e.stopPropagation()
         useStore.getState().select(s.id)
       }
-      const mk = new maplibregl.Marker({ element: d, draggable: true }).setLngLat([s.lng, s.lat]).addTo(m)
-      mk.on('dragend', () => {
-        const p = mk.getLngLat()
-        useStore.getState().updateStep(s.id, { lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5) })
-      })
+      // Carte en consultation seule : les repères ne se déplacent pas
+      const mk = new maplibregl.Marker({ element: d }).setLngLat([s.lng, s.lat]).addTo(m)
       return mk
     })
     for (const s of trip.steps)

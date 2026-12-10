@@ -28,6 +28,6 @@ export const seedTrip = (): Trip => ({
     s('Kratie', 12.4881, 106.0188, 2, 'bus'),
     s('Môndól Kiri', 12.455, 107.1878, 3, 'bus'),
     s('Pak Nhai', 13.955, 107.345, 0, 'bus'),
-    s('Lệ Thanh', 13.752, 107.489, 0, 'moto', 'Vietnam', 'VN'),
+    s('Lệ Thanh', 13.752, 107.489, 0, 'moto', 'Viêt Nam', 'VN'),
   ],
 })
