@@ -22,8 +22,8 @@ type Tab = (typeof TABS)[number][0]
 const link = (u?: string) => (u && /^https?:\/\//.test(u) ? u : undefined)
 
 export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
-  const { trip, selectedId, select, updateStep, removeStep, setTrip } = useStore()
-  const [tab, setTab] = useState<Tab>('step')
+  const { trip, selectedId, select, updateStep, removeStep, setTrip, editorTab } = useStore()
+  const [tab, setTab] = useState<Tab>(editorTab)
   const index = trip.steps.findIndex((s) => s.id === selectedId)
   const step = trip.steps[index]
 

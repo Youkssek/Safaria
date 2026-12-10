@@ -80,12 +80,18 @@ function Row({ step, index, leg, arrival }: { step: Step; index: number; leg: Le
       className={`step ${selectedId === step.id ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
     >
       {(index > 0 || leg) && (
-        <div className="leg" title={leg && !leg.routed && m.road ? 'Tracé routier indisponible : distance à vol d’oiseau' : m.label}>
+        <button
+          className="leg"
+          onClick={() => select(step.id, 'transport')}
+          title={leg && !leg.routed && m.road ? 'Tracé routier indisponible : distance à vol d\u2019oiseau' : `Trajet pour arriver à ${step.name} : cliquer pour le modifier`}
+        >
+          <span className="arrow">↓</span>
           <span>{m.icon}</span>
-          {leg ? `${Math.round(leg.km)} km · ${fmtDuration(leg.minutes)}` : '…'}
+          <span className="to">vers {step.name}</span>
+          <span>{leg ? `${Math.round(leg.km)} km · ${fmtDuration(leg.minutes)}` : '…'}</span>
           {leg && !leg.routed && m.road && ' ⚠'}
           {step.ticket?.booked && <span className="booked">billet ✓</span>}
-        </div>
+        </button>
       )}
       <div className="row" onClick={() => select(step.id)}>
         <button className="grip" {...attributes} {...listeners} aria-label="Déplacer l'étape">

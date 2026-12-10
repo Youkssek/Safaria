@@ -13,7 +13,9 @@ interface State {
   setCountry: (c: string | null) => void
   addCountry: (code: string) => void
   removeCountry: (code: string) => void
-  select: (id: string | null) => void
+  /** Onglet sur lequel ouvrir la fiche de l'étape. */
+  editorTab: 'step' | 'transport'
+  select: (id: string | null, tab?: 'step' | 'transport') => void
   setTrip: (patch: Partial<Trip>) => void
   /** `at` = position dans l'itinéraire ; sans elle, la ville se range après la dernière ville de son pays. */
   addStep: (s: Omit<Step, 'id' | 'nights' | 'mode' | 'notes'>, opts?: { nights?: number; mode?: Step['mode']; at?: number }) => void
@@ -42,7 +44,8 @@ export const useStore = create<State>()(
           country: countryName(code) ?? code,
         })),
       removeCountry: (code) => set((s) => ({ trip: { ...s.trip, countries: (s.trip.countries ?? []).filter((c) => c !== code) }, country: null })),
-      select: (selectedId) => set({ selectedId }),
+      editorTab: 'step',
+      select: (selectedId, tab = 'step') => set({ selectedId, editorTab: tab }),
       setTrip: (patch) => set((s) => ({ trip: { ...s.trip, ...patch } })),
       // Une ville se range avec les autres villes de son pays ; un pays nouveau se place à la fin.
       addStep: (p, opts) =>

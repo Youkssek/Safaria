@@ -456,3 +456,10 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
 .trip-list small { display: block; color: var(--muted); }
 .danger-mini { border-color: #fecaca; padding: 4px 8px; }
 @media (max-width: 760px) { .account-btn { padding: 0 8px; font-size: 12px; flex-shrink: 0; } }
+
+/* Trajet entre deux étapes : un bandeau à part, pour ne pas le confondre avec l'étape du dessus */
+.leg { width: calc(100% - 28px); margin: 6px 0 6px 28px; padding: 4px 10px; border: 0; border-left: 3px solid var(--line); border-radius: 0 6px 6px 0; background: var(--bg); min-height: 0; text-align: left; cursor: pointer; }
+.leg:hover { background: #eef2f7; }
+.leg .arrow { font-weight: 700; color: var(--ink); }
+.leg .to { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; min-width: 0; }
+.leg span { white-space: nowrap; }
