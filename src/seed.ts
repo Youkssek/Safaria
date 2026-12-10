@@ -1,9 +1,10 @@
 import type { Mode, Trip } from './types'
 
-const s = (name: string, lat: number, lng: number, nights: number, mode: Mode, country = 'Cambodge') => ({
+const s = (name: string, lat: number, lng: number, nights: number, mode: Mode, country = 'Cambodge', countryCode = 'KH') => ({
   id: crypto.randomUUID(),
   name,
   country,
+  countryCode,
   lat,
   lng,
   nights,
@@ -27,6 +28,6 @@ export const seedTrip = (): Trip => ({
     s('Kratie', 12.4881, 106.0188, 2, 'bus'),
     s('Môndól Kiri', 12.455, 107.1878, 3, 'bus'),
     s('Pak Nhai', 13.955, 107.345, 0, 'bus'),
-    s('Lệ Thanh', 13.752, 107.489, 0, 'moto', 'Vietnam'),
+    s('Lệ Thanh', 13.752, 107.489, 0, 'moto', 'Vietnam', 'VN'),
   ],
 })

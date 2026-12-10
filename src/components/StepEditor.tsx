@@ -1,9 +1,12 @@
 import { fmtDuration } from '../geo'
+import { transportLinks } from '../info'
+import { Photos } from './Photos'
+import { PlaceSearch } from './PlaceSearch'
 import { useStore } from '../store'
-import { MODES, type Leg, type Mode, type Ticket } from '../types'
+import { MODES, type Leg, type Lodging, type Mode, type Ticket } from '../types'
 
 export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
-  const { trip, selectedId, select, updateStep, removeStep } = useStore()
+  const { trip, selectedId, select, updateStep, removeStep, setTrip } = useStore()
   const index = trip.steps.findIndex((s) => s.id === selectedId)
   const step = trip.steps[index]
   if (!step) return null
@@ -11,6 +14,9 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
   const up = (patch: Parameters<typeof updateStep>[1]) => updateStep(step.id, patch)
   const t: Ticket = step.ticket ?? { booked: false }
   const tk = (patch: Partial<Ticket>) => up({ ticket: { ...t, ...patch } })
+  const lo: Lodging = step.lodging ?? { booked: false }
+  const lg = (patch: Partial<Lodging>) => up({ lodging: { ...lo, ...patch } })
+  const from = index > 0 ? trip.steps[index - 1] : trip.origin
   const num = (v: string) => (v === '' || isNaN(+v) ? undefined : +v)
 
   return (
@@ -45,9 +51,21 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
         Nuits sur place
         <input type="number" min={0} value={step.nights} onChange={(e) => up({ nights: Math.max(0, Math.round(num(e.target.value) ?? 0)) })} />
       </label>
-      {index > 0 && (
+      {
         <fieldset>
-          <legend>Transport depuis {trip.steps[index - 1].name}</legend>
+          <legend>{index > 0 ? `Transport depuis ${from!.name}` : 'Arrivée à la première étape'}</legend>
+          {index === 0 &&
+            (trip.origin ? (
+              <p>
+                Depuis <b>{trip.origin.name}</b>{' '}
+                <button onClick={() => setTrip({ origin: undefined })}>Changer</button>
+              </p>
+            ) : (
+              <PlaceSearch
+                placeholder="Ville de départ (ex. Paris)…"
+                onPick={(p) => setTrip({ origin: { name: p.name.replace(/ \(.*\)$/, ''), lat: p.lat, lng: p.lng } })}
+              />
+            ))}
           <select value={step.mode} onChange={(e) => up({ mode: e.target.value as Mode })}>
             {Object.entries(MODES).map(([k, m]) => (
               <option key={k} value={k}>
@@ -72,9 +90,19 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
               onChange={(e) => up({ durationOverrideMin: num(e.target.value) })}
             />
           </label>
+          {from && (
+            <div className="links">
+              Vrais trajets et horaires :
+              {transportLinks(from, step).map((l) => (
+                <a key={l.label} href={l.url} target="_blank" rel="noreferrer">
+                  {l.label} ↗
+                </a>
+              ))}
+            </div>
+          )}
         </fieldset>
-      )}
-      {index > 0 && (
+      }
+      {
         <fieldset>
           <legend>Billet / réservation</legend>
           <label className="check">
@@ -113,7 +141,51 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
             </a>
           )}
         </fieldset>
-      )}
+      }
+      <fieldset>
+        <legend>Hébergement</legend>
+        <label>
+          Nom
+          <input value={lo.name ?? ''} onChange={(e) => lg({ name: e.target.value })} />
+        </label>
+        <label>
+          Adresse
+          <input value={lo.address ?? ''} onChange={(e) => lg({ address: e.target.value })} />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={lo.booked} onChange={(e) => lg({ booked: e.target.checked })} />
+          Hébergement réservé
+        </label>
+        <label>
+          Référence de réservation
+          <input value={lo.ref ?? ''} onChange={(e) => lg({ ref: e.target.value })} />
+        </label>
+        <div className="two">
+          <label>
+            Prix par nuit
+            <input type="number" min={0} step="0.01" value={lo.pricePerNight ?? ''} onChange={(e) => lg({ pricePerNight: num(e.target.value) })} />
+          </label>
+          <label>
+            Devise
+            <input value={lo.currency ?? ''} placeholder="USD" onChange={(e) => lg({ currency: e.target.value.toUpperCase() })} />
+          </label>
+        </div>
+        {lo.pricePerNight != null && step.nights > 0 && (
+          <p>
+            Total : {(lo.pricePerNight * step.nights).toFixed(2)} {lo.currency} pour {step.nights} {step.nights > 1 ? 'nuits' : 'nuit'}
+          </p>
+        )}
+        <label>
+          Lien de la réservation
+          <input type="url" placeholder="https://…" value={lo.url ?? ''} onChange={(e) => lg({ url: e.target.value })} />
+        </label>
+        {lo.url && /^https?:\/\//.test(lo.url) && (
+          <a href={lo.url} target="_blank" rel="noreferrer">
+            Ouvrir la réservation ↗
+          </a>
+        )}
+      </fieldset>
+      <Photos step={step} />
       <label>
         Notes
         <textarea rows={5} value={step.notes} onChange={(e) => up({ notes: e.target.value })} />

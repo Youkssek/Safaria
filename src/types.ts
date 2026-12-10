@@ -4,6 +4,7 @@ export interface Step {
   id: string
   name: string
   country: string
+  countryCode?: string // ISO 3166-1 alpha-2
   lat: number
   lng: number
   nights: number
@@ -13,6 +14,9 @@ export interface Step {
   durationOverrideMin?: number
   /** Billet / réservation du trajet pour arriver à cette étape. */
   ticket?: Ticket
+  lodging?: Lodging
+  /** Identifiants des photos (stockées à part, dans IndexedDB). */
+  photos?: string[]
   notes: string
 }
 
@@ -26,8 +30,26 @@ export interface Ticket {
   currency?: string
 }
 
+export interface Lodging {
+  name?: string
+  address?: string
+  booked: boolean
+  ref?: string
+  url?: string
+  pricePerNight?: number
+  currency?: string
+}
+
+/** Ville d'où l'on part pour rejoindre la première étape. */
+export interface Origin {
+  name: string
+  lat: number
+  lng: number
+}
+
 export interface Trip {
   name: string
+  origin?: Origin
   startDate: string // AAAA-MM-JJ
   steps: Step[]
 }

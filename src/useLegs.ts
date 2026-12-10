@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { getLeg } from './geo'
-import type { Leg, Step } from './types'
+import type { Leg, Origin, Step } from './types'
 
-/** legs[i] = trajet pour arriver à steps[i] (legs[0] est toujours null). */
-export function useLegs(steps: Step[]): (Leg | null)[] {
+/** legs[i] = trajet pour arriver à steps[i] ; legs[0] part de la ville de départ, si elle est renseignée. */
+export function useLegs(steps: Step[], origin?: Origin): (Leg | null)[] {
   const [legs, setLegs] = useState<(Leg | null)[]>([])
-  const sig = steps.map((s) => `${s.lat},${s.lng},${s.mode},${s.durationOverrideMin ?? ''}`).join('|')
+  const sig = `${origin?.lat},${origin?.lng}|` + steps.map((s) => `${s.lat},${s.lng},${s.mode},${s.durationOverrideMin ?? ''}`).join('|')
   useEffect(() => {
     let live = true
-    Promise.all(steps.map((s, i) => (i === 0 ? null : getLeg(steps[i - 1], s)))).then((l) => live && setLegs(l))
+    Promise.all(steps.map((s, i) => (i === 0 ? (origin ? getLeg(origin, s) : null) : getLeg(steps[i - 1], s)))).then((l) => live && setLegs(l))
     return () => {
       live = false
     }

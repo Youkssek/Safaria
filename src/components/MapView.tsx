@@ -3,6 +3,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
 maplibregl.setWorkerUrl(workerUrl)
 import { useEffect, useRef } from 'react'
+import { reverseCountry } from '../geo'
 import { useStore } from '../store'
 import { MODES, type Leg } from '../types'
 
@@ -51,7 +52,10 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
     })
     m.on('contextmenu', (e: maplibregl.MapMouseEvent) => {
       const name = prompt('Nom de la nouvelle étape ?')
-      if (name?.trim()) useStore.getState().addStep({ name: name.trim(), country: '', lat: +e.lngLat.lat.toFixed(5), lng: +e.lngLat.lng.toFixed(5) })
+      if (!name?.trim()) return
+      const lat = +e.lngLat.lat.toFixed(5)
+      const lng = +e.lngLat.lng.toFixed(5)
+      reverseCountry(lat, lng).then((c) => useStore.getState().addStep({ name: name.trim(), ...c, lat, lng }))
     })
     map.current = m
     const ro = new ResizeObserver(() => m.resize())
@@ -82,13 +86,20 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
       })
       return mk
     })
+    if (trip.origin) {
+      const d = document.createElement('div')
+      d.className = 'marker origin'
+      d.textContent = '⌂'
+      d.title = `Départ : ${trip.origin.name}`
+      markers.current.push(new maplibregl.Marker({ element: d }).setLngLat([trip.origin.lng, trip.origin.lat]).addTo(m))
+    }
     if (!fitted.current && trip.steps.length > 1) {
       const b = new maplibregl.LngLatBounds()
       trip.steps.forEach((s) => b.extend([s.lng, s.lat]))
       m.fitBounds(b, { padding: 60, animate: false })
       fitted.current = true
     }
-  }, [trip.steps, selectedId])
+  }, [trip.steps, trip.origin, selectedId])
 
   // Tracés
   useEffect(() => {
@@ -96,7 +107,7 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
     const draw = () => {
       const features = trip.steps.flatMap((s, i) => {
         const leg = legs[i]
-        const prev = trip.steps[i - 1]
+        const prev = i === 0 ? trip.origin : trip.steps[i - 1]
         if (!prev) return []
         return [
           {
@@ -110,7 +121,7 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
     }
     if (ready.current) draw()
     else m.once('load', draw)
-  }, [trip.steps, legs])
+  }, [trip.steps, trip.origin, legs])
 
   // Recentrage sur l'étape sélectionnée
   useEffect(() => {

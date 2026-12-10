@@ -1,5 +1,7 @@
 import { MODES, type Leg, type Step } from './types'
 
+type Pt = { lat: number; lng: number }
+
 const R = 6371
 const rad = (d: number) => (d * Math.PI) / 180
 
@@ -11,9 +13,9 @@ export function haversineKm(a: [number, number], b: [number, number]) {
 }
 
 const cache = new Map<string, Promise<Leg>>()
-const key = (a: Step, b: Step) => `${a.lat},${a.lng}>${b.lat},${b.lng}:${MODES[b.mode].road ? 'road' : 'line'}`
+const key = (a: Pt, b: Step) => `${a.lat},${a.lng}>${b.lat},${b.lng}:${MODES[b.mode].road ? 'road' : 'line'}`
 
-function straight(a: Step, b: Step): Leg {
+function straight(a: Pt, b: Step): Leg {
   const coords: [number, number][] = [
     [a.lng, a.lat],
     [b.lng, b.lat],
@@ -22,7 +24,7 @@ function straight(a: Step, b: Step): Leg {
 }
 
 /** Tracé entre deux étapes. Suit la route (OSRM) pour les modes terrestres, ligne droite sinon. */
-export function getLeg(a: Step, b: Step): Promise<Leg> {
+export function getLeg(a: Pt, b: Step): Promise<Leg> {
   const k = key(a, b)
   let p = cache.get(k)
   if (!p) {
@@ -32,7 +34,7 @@ export function getLeg(a: Step, b: Step): Promise<Leg> {
   return p.then((leg) => withDuration(leg, b))
 }
 
-async function fetchLeg(a: Step, b: Step): Promise<Leg> {
+async function fetchLeg(a: Pt, b: Step): Promise<Leg> {
   if (!MODES[b.mode].road) return straight(a, b)
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=simplified&geometries=geojson`
@@ -56,6 +58,7 @@ function withDuration(leg: Leg, to: Step): Leg {
 export interface Place {
   name: string
   country: string
+  countryCode?: string
   detail: string
   lat: number
   lng: number
@@ -67,6 +70,7 @@ async function photon(q: string): Promise<Place[]> {
   return (j.features ?? []).map((f: any) => ({
     name: f.properties.name ?? q,
     country: f.properties.country ?? '',
+    countryCode: f.properties.countrycode?.toUpperCase(),
     detail: [f.properties.state, f.properties.country].filter(Boolean).join(', '),
     lat: f.geometry.coordinates[1],
     lng: f.geometry.coordinates[0],
@@ -85,12 +89,27 @@ async function nominatim(q: string): Promise<Place[]> {
     return {
       name: local && local !== name ? `${name} (${local})` : name,
       country: x.address?.country ?? '',
+      countryCode: x.address?.country_code?.toUpperCase(),
       detail: [x.address?.state ?? x.address?.province, x.address?.country].filter(Boolean).join(', '),
       lat: +x.lat,
       lng: +x.lon,
     }
   })
 }
+
+/** Pays d'un point de la carte (pour les étapes ajoutées au clic). */
+export async function reverseCountry(lat: number, lng: number): Promise<{ country: string; countryCode?: string }> {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=jsonv2&zoom=3&accept-language=fr`)
+    const j = await r.json()
+    return { country: j.address?.country ?? '', countryCode: j.address?.country_code?.toUpperCase() }
+  } catch {
+    return { country: '' }
+  }
+}
+
+export const flag = (code?: string) =>
+  code && /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🏳️'
 
 /**
  * Interroge les deux services et appelle onResults à chaque réponse :

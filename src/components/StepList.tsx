@@ -1,8 +1,9 @@
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useEffect, useState } from 'react'
-import { addDays, fmtDate, fmtDuration, searchPlaces, type Place } from '../geo'
+import { Fragment } from 'react'
+import { addDays, flag, fmtDate, fmtDuration } from '../geo'
+import { PlaceSearch } from './PlaceSearch'
 import { useStore } from '../store'
 import { MODES, type Leg, type Step } from '../types'
 
@@ -26,7 +27,19 @@ export function StepList({ legs }: { legs: (Leg | null)[] }) {
             {trip.steps.map((s, i) => {
               const arrival = addDays(trip.startDate, day)
               day += s.nights
-              return <Row key={s.id} step={s} index={i} leg={legs[i]} arrival={arrival} />
+              const newCountry = i === 0 || trip.steps[i - 1].country !== s.country
+              let n = 0
+              if (newCountry) for (let j = i; j < trip.steps.length && trip.steps[j].country === s.country; j++) n += trip.steps[j].nights
+              return (
+                <Fragment key={s.id}>
+                  {newCountry && (
+                    <li className="country">
+                      {flag(s.countryCode)} {s.country || 'Pays inconnu'} <span>{n} {n > 1 ? 'nuits' : 'nuit'}</span>
+                    </li>
+                  )}
+                  <Row step={s} index={i} leg={legs[i]} arrival={arrival} />
+                </Fragment>
+              )
             })}
           </ol>
         </SortableContext>
@@ -46,7 +59,7 @@ function Row({ step, index, leg, arrival }: { step: Step; index: number; leg: Le
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 2 : undefined }}
       className={`step ${selectedId === step.id ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
     >
-      {index > 0 && (
+      {(index > 0 || leg) && (
         <div className="leg" title={leg && !leg.routed && m.road ? 'Tracé routier indisponible : distance à vol d’oiseau' : m.label}>
           <span>{m.icon}</span>
           {leg ? `${Math.round(leg.km)} km · ${fmtDuration(leg.minutes)}` : '…'}
@@ -62,7 +75,9 @@ function Row({ step, index, leg, arrival }: { step: Step; index: number; leg: Le
         <div className="info">
           <div className="name">{step.name}</div>
           <div className="sub">
-            {fmtDate(arrival)} · {step.country}
+            {fmtDate(arrival)}
+            {step.lodging?.name && ` · 🛏 ${step.lodging.name}`}
+            {!!step.photos?.length && ` · 📷 ${step.photos.length}`}
           </div>
         </div>
         <div className="nights" onClick={(e) => e.stopPropagation()}>
@@ -83,51 +98,12 @@ function Row({ step, index, leg, arrival }: { step: Step; index: number; leg: Le
 
 function AddStep() {
   const addStep = useStore((s) => s.addStep)
-  const [q, setQ] = useState('')
-  const [results, setResults] = useState<Place[] | null>(null)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    if (q.trim().length < 2) {
-      setResults(null)
-      return
-    }
-    let live = true
-    const t = setTimeout(() => {
-      setError(false)
-      searchPlaces(
-        q,
-        (r) => live && setResults(r),
-        () => live && setError(true),
-      )
-    }, 350)
-    return () => {
-      live = false
-      clearTimeout(t)
-    }
-  }, [q])
-
   return (
     <div className="add">
-      <input placeholder="Ajouter une étape : ville, lieu…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {error && <div className="hint">Recherche indisponible. Clic droit sur la carte pour ajouter une étape.</div>}
-      {results && (
-        <ul>
-          {results.length === 0 && <li className="hint">Aucun résultat</li>}
-          {results.map((p, i) => (
-            <li key={i}>
-              <button
-                onClick={() => {
-                  addStep({ name: p.name, country: p.country, lat: p.lat, lng: p.lng })
-                  setQ('')
-                }}
-              >
-                <b>{p.name}</b> <span>{p.detail}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PlaceSearch
+        placeholder="Ajouter une étape : ville, lieu, dans n'importe quel pays…"
+        onPick={(p) => addStep({ name: p.name.replace(/ \(.*\)$/, ''), country: p.country, countryCode: p.countryCode, lat: p.lat, lng: p.lng })}
+      />
       <div className="hint">Astuce : clic droit (ou appui long) sur la carte pour ajouter une étape à cet endroit.</div>
     </div>
   )

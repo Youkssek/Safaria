@@ -1,4 +1,6 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { ClimateView } from './components/ClimateView'
+import { InfoView } from './components/InfoView'
 import { MapView } from './components/MapView'
 import { StepEditor } from './components/StepEditor'
 import { StepList } from './components/StepList'
@@ -9,7 +11,8 @@ import { useLegs } from './useLegs'
 
 export function App() {
   const { trip, setTrip, replaceTrip, selectedId } = useStore()
-  const legs = useLegs(trip.steps)
+  const legs = useLegs(trip.steps, trip.origin)
+  const [tab, setTab] = useState<'map' | 'climate' | 'info'>('map')
   const file = useRef<HTMLInputElement>(null)
 
   const nights = trip.steps.reduce((n, s) => n + s.nights, 0)
@@ -43,6 +46,13 @@ export function App() {
           Départ
           <input type="date" value={trip.startDate} onChange={(e) => e.target.value && setTrip({ startDate: e.target.value })} />
         </label>
+        <nav>
+          {([['map', 'Carte'], ['climate', 'Climat'], ['info', 'Infos utiles']] as const).map(([k, l]) => (
+            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+              {l}
+            </button>
+          ))}
+        </nav>
         <div className="stats">
           <span>{trip.steps.length} étapes</span>
           <span>{nights} nuits</span>
@@ -67,10 +77,16 @@ export function App() {
         </div>
       </header>
       <main>
-        <aside>
-          <StepList legs={legs} />
-        </aside>
-        <MapView legs={legs} />
+        {tab === 'map' && (
+          <>
+            <aside>
+              <StepList legs={legs} />
+            </aside>
+            <MapView legs={legs} />
+          </>
+        )}
+        {tab === 'climate' && <ClimateView />}
+        {tab === 'info' && <InfoView />}
         {selectedId && <StepEditor legs={legs} />}
       </main>
     </div>

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { deletePhoto } from './photos'
 import { seedTrip } from './seed'
 import type { Step, Trip } from './types'
 
@@ -30,7 +31,10 @@ export const useStore = create<State>()(
       updateStep: (id, patch) =>
         set((s) => ({ trip: { ...s.trip, steps: s.trip.steps.map((x) => (x.id === id ? { ...x, ...patch } : x)) } })),
       removeStep: (id) =>
-        set((s) => ({ trip: { ...s.trip, steps: s.trip.steps.filter((x) => x.id !== id) }, selectedId: null })),
+        set((s) => {
+          s.trip.steps.find((x) => x.id === id)?.photos?.forEach((p) => void deletePhoto(p))
+          return { trip: { ...s.trip, steps: s.trip.steps.filter((x) => x.id !== id) }, selectedId: null }
+        }),
       moveStep: (from, to) =>
         set((s) => {
           const steps = [...s.trip.steps]
@@ -40,6 +44,16 @@ export const useStore = create<State>()(
         }),
       replaceTrip: (trip) => set({ trip, selectedId: null }),
     }),
-    { name: 'safaria-trip', partialize: (s) => ({ trip: s.trip }) },
+    {
+      name: 'safaria-trip',
+      partialize: (s) => ({ trip: s.trip }),
+      version: 1,
+      // v1 : ajout du code pays (drapeaux, infos utiles)
+      migrate: (persisted: any) => {
+        const codes: Record<string, string> = { Cambodge: 'KH', Vietnam: 'VN', Laos: 'LA', Thaïlande: 'TH', Chine: 'CN', France: 'FR' }
+        for (const st of persisted?.trip?.steps ?? []) st.countryCode ??= codes[st.country]
+        return persisted
+      },
+    },
   ),
 )
