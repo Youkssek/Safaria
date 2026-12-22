@@ -1,15 +1,27 @@
 name: Garder la base active
 
-# Le plan gratuit de Supabase met un projet en pause après une semaine sans activité.
+# Le plan gratuit de Supabase met un projet en pause après une semaine sans activité suffisante.
+# Les deux appels exécutent une requête dans la base sans être connecté et ne révèlent aucune donnée :
+# la table des voyages, elle, reste interdite aux visiteurs non connectés.
 on:
   schedule:
-    - cron: '17 6 * * 1,4'
+    - cron: '23 5,17 * * *'
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    env:
+      URL: https://tdbxxifyzzcpwzzhabnv.supabase.co
+      KEY: sb_publishable_u4JvxIDC92nVeSSEX-QEQQ_htZQA6fB
     steps:
-      - run: |
-          curl -fsS "https://tdbxxifyzzcpwzzhabnv.supabase.co/rest/v1/trips?select=id&limit=1" \
-            -H "apikey: sb_publishable_u4JvxIDC92nVeSSEX-QEQQ_htZQA6fB"
+      - name: Requête sur la table des voyages (répond toujours « false »)
+        run: |
+          curl -fsS --retry 3 --retry-all-errors -X POST "$URL/rest/v1/rpc/owns_trip" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"t":"00000000-0000-0000-0000-000000000000"}'
+      - name: Requête sur le stockage (répond toujours une liste vide)
+        run: |
+          curl -fsS --retry 3 --retry-all-errors -X POST "$URL/storage/v1/object/list/photos" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"prefix":"","limit":1}'
