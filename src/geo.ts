@@ -108,6 +108,36 @@ export async function geocode(address: string, cc?: string): Promise<Place | nul
   return null
 }
 
+/** Gares, stations, ports autour d'une ville, du plus proche au plus loin (100 km maximum). */
+export async function searchStations(q: string, city: { name: string; lat: number; lng: number; countryCode?: string }) {
+  const find = async (text: string) => {
+    const cc = city.countryCode ? `&countrycodes=${city.countryCode.toLowerCase()}` : ''
+    const r = await fetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(text)}&format=jsonv2&limit=8&addressdetails=1&accept-language=fr,en${cc}`,
+    )
+    if (!r.ok) throw new Error('search ' + r.status)
+    return ((await r.json()) as any[])
+      .map((x) => {
+        const a = x.address ?? {}
+        const lat = +x.lat
+        const lng = +x.lon
+        return {
+          name: (x.name || String(x.display_name).split(',')[0]) as string,
+          address: [[a.house_number, a.road].filter(Boolean).join(' '), a.suburb ?? a.quarter ?? a.neighbourhood, a.city ?? a.town ?? a.state]
+            .filter(Boolean)
+            .join(', '),
+          lat,
+          lng,
+          km: haversineKm([city.lng, city.lat], [lng, lat]),
+        }
+      })
+      .filter((s) => s.km < 100)
+      .sort((x, y) => x.km - y.km)
+  }
+  const near = await find(`${q}, ${city.name}`)
+  return near.length ? near : find(q)
+}
+
 /** Pays d'un point de la carte (pour les étapes ajoutées au clic). */
 export async function reverseCountry(lat: number, lng: number): Promise<{ country: string; countryCode?: string }> {
   try {

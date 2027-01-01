@@ -90,6 +90,21 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
             .addTo(m),
         )
       }
+    trip.steps.forEach((s) => {
+      for (const [st, label] of [[s.ticket?.from, `Départ vers ${s.name}`], [s.ticket?.to, `Arrivée à ${s.name}`]] as const) {
+        if (st?.lat == null || st.lng == null) continue
+        const d = document.createElement('div')
+        d.className = 'wish station'
+        d.textContent = MODES[s.mode].icon
+        d.title = `${label} : ${st.name}`
+        markers.current.push(
+          new maplibregl.Marker({ element: d })
+            .setLngLat([st.lng, st.lat])
+            .setPopup(new maplibregl.Popup({ offset: 12, closeButton: false }).setText(`${label} : ${st.name}${st.address ? `, ${st.address}` : ''}`))
+            .addTo(m),
+        )
+      }
+    })
     if (trip.origin) {
       const d = document.createElement('div')
       d.className = 'marker origin'

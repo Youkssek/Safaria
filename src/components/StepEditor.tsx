@@ -6,6 +6,7 @@ import { useStore } from '../store'
 import { arrivals, dayDate } from '../trip'
 import { MODES, type Leg, type Lodging, type Mode, type Ticket } from '../types'
 import { Photos } from './Photos'
+import { StationField } from './StationField'
 import { Suggestions } from './Suggestions'
 import { WishForm, wishKind } from './WishForm'
 import { PlaceSearch } from './PlaceSearch'
@@ -170,8 +171,10 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
                 <input type="checkbox" checked={t.booked} onChange={(e) => tk({ booked: e.target.checked })} />
                 Billet réservé et payé
               </label>
+              {from && <StationField key={`from-${step.id}`} label="Lieu de départ" city={from} value={t.from} onChange={(x) => tk({ from: x })} />}
+              <StationField key={`to-${step.id}`} label="Lieu d'arrivée" city={step} value={t.to} onChange={(x) => tk({ to: x })} />
               <label>
-                Départ
+                Date et heure de départ
                 <input type="datetime-local" value={t.departAt ?? ''} onChange={(e) => tk({ departAt: e.target.value || undefined })} />
               </label>
               <label>

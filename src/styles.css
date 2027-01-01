@@ -463,3 +463,16 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
 .leg .arrow { font-weight: 700; color: var(--ink); }
 .leg .to { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; min-width: 0; }
 .leg span { white-space: nowrap; }
+
+/* Gares et stations */
+.wish.station { border-color: #7b3fa0; border-radius: 6px; }
+.station-field { display: flex; flex-direction: column; gap: 6px; }
+.station-field .lbl { font-size: 13px; color: var(--muted); }
+.station-field small { display: block; color: var(--muted); font-size: 12px; }
+.station-picked { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.station-picked > div { flex: 1; min-width: 160px; }
+.station-picked a { font-size: 13px; }
+.station-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.station-results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.station-results button { width: 100%; text-align: left; border: 0; border-radius: 0; padding: 8px 10px; }
+.station-results li + li { border-top: 1px solid var(--line); }

@@ -22,8 +22,18 @@ export interface Step {
   notes: string
 }
 
+/** Gare, station de bus, port ou aéroport. Sans lat/lng, il n'est pas affiché sur la carte. */
+export interface Station {
+  name: string
+  address?: string
+  lat?: number
+  lng?: number
+}
+
 export interface Ticket {
   booked: boolean
+  from?: Station
+  to?: Station
   departAt?: string // AAAA-MM-JJTHH:MM
   operator?: string
   ref?: string
