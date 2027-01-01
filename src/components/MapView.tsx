@@ -4,7 +4,19 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 maplibregl.setWorkerUrl(workerUrl)
 import { useEffect, useRef } from 'react'
 import { useStore } from '../store'
-import { MODES, type Leg } from '../types'
+import { MODES, type Leg, type Step, type Wish } from '../types'
+
+/** Bulle d'un lieu : la carte reste en consultation, un lien mène à la liste de l'étape pour modifier ou retirer. */
+function wishPopup(w: Wish, s: Step, text: string) {
+  const box = document.createElement('div')
+  const b = document.createElement('button')
+  box.className = 'wish-popup'
+  box.append(text, ...(w.notes ? [Object.assign(document.createElement('small'), { textContent: w.notes })] : []), b)
+  b.textContent = 'Modifier ou retirer'
+  b.setAttribute('aria-label', `Modifier ou retirer ${w.name}`)
+  b.onclick = () => useStore.getState().select(s.id, 'todo')
+  return box
+}
 
 export function MapView({ legs }: { legs: (Leg | null)[] }) {
   const el = useRef<HTMLDivElement>(null)
@@ -86,7 +98,7 @@ export function MapView({ legs }: { legs: (Leg | null)[] }) {
         markers.current.push(
           new maplibregl.Marker({ element: d })
             .setLngLat([w.lng, w.lat])
-            .setPopup(new maplibregl.Popup({ offset: 12, closeButton: false }).setText(`${activity ? 'Activité' : 'Lieu'} : ${w.name}${w.address ? `, ${w.address}` : ''} — étape ${s.name}`))
+            .setPopup(new maplibregl.Popup({ offset: 12, closeButton: false }).setDOMContent(wishPopup(w, s, `${activity ? 'Activité' : 'Lieu'} : ${w.name}${w.address ? `, ${w.address}` : ''} — étape ${s.name}`)))
             .addTo(m),
         )
       }

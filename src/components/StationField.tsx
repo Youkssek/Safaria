@@ -6,8 +6,8 @@ type Result = Awaited<ReturnType<typeof searchStations>>[number]
 type City = { name: string; lat: number; lng: number; countryCode?: string }
 
 /** Lieu précis de départ ou d'arrivée d'un trajet, cherché autour de la ville. */
-export function StationField({ label, city, value, onChange }: { label: string; city: City; value?: Station; onChange: (s?: Station) => void }) {
-  const [q, setQ] = useState('')
+export function StationField({ label, city, value, onChange, initial = '', placeholder = 'Gare, station de bus, port, aéroport…' }: { initial?: string; placeholder?: string; label: string; city: City; value?: Station; onChange: (s?: Station) => void }) {
+  const [q, setQ] = useState(initial)
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle')
   const [results, setResults] = useState<Result[]>()
 
@@ -57,7 +57,7 @@ export function StationField({ label, city, value, onChange }: { label: string; 
       <label>
         {label} ({city.name})
         <input
-          placeholder="Gare, station de bus, port, aéroport…"
+          placeholder={placeholder}
           value={q}
           onChange={(e) => (setQ(e.target.value), setResults(undefined), setState('idle'))}
           onKeyDown={(e) => e.key === 'Enter' && search()}

@@ -23,7 +23,7 @@ export function BudgetView() {
   const rows = country ? all.filter((r) => r.name === country) : all
   const grand = rows.reduce((a, r) => ((a.planned += sumLine(r.totals).planned), (a.paid += sumLine(r.totals).paid), a), { planned: 0, paid: 0 })
   const nights = rows.reduce((n, r) => n + r.nights, 0)
-  const foreign = [...trip.steps.flatMap((s) => [s.ticket?.currency, s.lodging?.currency]), ...b.extras.map((e) => e.currency)].filter(
+  const foreign = [...trip.steps.flatMap((s) => [s.ticket?.currency, s.lodging?.currency, ...(s.wishlist ?? []).map((w) => w.currency)]), ...b.extras.map((e) => e.currency)].filter(
     (c) => c && c !== b.currency,
   )
   const booked = trip.steps.flatMap((s, i) => [
@@ -31,6 +31,7 @@ export function BudgetView() {
     ...(s.lodging?.pricePerNight != null
       ? [{ s, i, what: `${s.lodging.name || 'Hébergement'} à ${s.name} (${s.nights} n.)`, amount: s.lodging.pricePerNight * s.nights, cur: s.lodging.currency, paid: s.lodging.booked }]
       : []),
+    ...(s.wishlist ?? []).flatMap((w) => (w.price != null ? [{ s, i, what: `${w.name} à ${s.name}`, amount: w.price, cur: w.currency, paid: !!w.booked, tab: 'todo' as const }] : [])),
   ]).filter((x) => !country || x.s.country === country)
   const upExtra = (id: string, patch: Partial<Expense>) => set({ extras: b.extras.map((e) => (e.id === id ? { ...e, ...patch } : e)) })
 
@@ -40,6 +41,7 @@ export function BudgetView() {
       <p className="hint">
         Le prévisionnel = budgets journaliers du pays × nuits de l'itinéraire. Dès qu'un prix de billet ou d'hébergement est saisi dans une étape, il
         remplace l'estimation ; s'il est coché « réservé et payé », il passe dans « Déjà payé ».
+        Les prix des activités sont comptés dans le budget activités du pays, et ne s'ajoutent que s'ils le dépassent.
       </p>
       <div className="tiles">
         <div>
@@ -166,13 +168,13 @@ export function BudgetView() {
         </table>
       </div>
 
-      <h3>Billets et hébergements saisis dans l'itinéraire</h3>
+      <h3>Billets, hébergements et activités saisis dans l'itinéraire</h3>
       {booked.length === 0 ? (
-        <p className="hint">Aucun prix saisi pour l'instant. Ouvrez une étape pour renseigner un billet ou un hébergement.</p>
+        <p className="hint">Aucun prix saisi pour l'instant. Ouvrez une étape pour renseigner un billet, un hébergement ou une activité.</p>
       ) : (
         <ul className="booked-list">
           {booked.map((x, k) => (
-            <li key={k} onClick={() => select(x.s.id)}>
+            <li key={k} onClick={() => select(x.s.id, 'tab' in x ? x.tab : undefined)}>
               <span className="num">{x.i + 1}</span>
               <span className="what">{x.what}</span>
               <span>

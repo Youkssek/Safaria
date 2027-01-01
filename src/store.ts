@@ -14,8 +14,8 @@ interface State {
   addCountry: (code: string) => void
   removeCountry: (code: string) => void
   /** Onglet sur lequel ouvrir la fiche de l'étape. */
-  editorTab: 'step' | 'transport'
-  select: (id: string | null, tab?: 'step' | 'transport') => void
+  editorTab: 'step' | 'transport' | 'todo'
+  select: (id: string | null, tab?: 'step' | 'transport' | 'todo') => void
   setTrip: (patch: Partial<Trip>) => void
   /** `at` = position dans l'itinéraire ; sans elle, la ville se range après la dernière ville de son pays. */
   addStep: (s: Omit<Step, 'id' | 'nights' | 'mode' | 'notes'>, opts?: { nights?: number; mode?: Step['mode']; at?: number }) => void

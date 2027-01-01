@@ -5,6 +5,7 @@ import { Flag } from '../countries'
 import { useStore } from '../store'
 import { countriesOf } from '../trip'
 import type { Step } from '../types'
+import { wishKind } from './WishForm'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: n > 100 ? 0 : 2 })
 
@@ -28,7 +29,8 @@ export function InfoView() {
           <Country key={c.name} name={c.name} code={c.code} rates={rates} />
         ))}
       </div>
-      <h3>Étapes : à voir, à faire</h3>
+      <MyList steps={steps} />
+      <h3>Découvrir autour des étapes</h3>
       <div className="info-split">
         <div className="step-cards">
           {steps.map((s) => (
@@ -42,6 +44,39 @@ export function InfoView() {
         {active && <Places key={active.id} step={active} />}
       </div>
     </div>
+  )
+}
+
+/** Tout ce qui a été ajouté au voyage, quelle que soit l'étape. */
+function MyList({ steps }: { steps: Step[] }) {
+  const { select, updateStep } = useStore()
+  const filled = steps.filter((s) => s.wishlist?.length)
+  return (
+    <section className="my-list">
+      <h3>Ma liste : à voir, à faire</h3>
+      {filled.length === 0 && <p className="hint">Rien d'ajouté pour l'instant. Les lieux et activités ajoutés dans les étapes apparaîtront ici.</p>}
+      {filled.map((s) => (
+        <div key={s.id}>
+          <h4>{s.name}</h4>
+          <ul className="wishes">
+            {s.wishlist!.map((w) => (
+              <li key={w.id}>
+                <div className={w.done ? 'done' : ''}>
+                  {wishKind(w) === 'activity' ? '🎯' : '📍'} {w.name}
+                  <small>{w.address ?? ''}{w.lat == null ? ' (pas sur la carte)' : ''}</small>
+                </div>
+                <button onClick={() => select(s.id, 'todo')} aria-label={`Ouvrir ${w.name} dans l'étape`}>
+                  Ouvrir
+                </button>
+                <button onClick={() => updateStep(s.id, { wishlist: s.wishlist!.filter((x) => x.id !== w.id) })} aria-label={`Retirer ${w.name}`}>
+                  Retirer
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   )
 }
 

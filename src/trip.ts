@@ -62,8 +62,11 @@ export function forecast(trip: Trip, rates?: Record<string, number>) {
       if (s.lodging?.pricePerNight != null) add(r.totals, 'lodging', conv(s.lodging.pricePerNight * s.nights, s.lodging.currency), s.lodging.booked)
       else add(r.totals, 'lodging', (cb.lodging ?? 0) * s.nights, false)
       if (s.ticket?.price != null) add(r.totals, 'transport', conv(s.ticket.price, s.ticket.currency), s.ticket.booked)
-      for (const cat of ['food', 'activities', 'misc'] as const) add(r.totals, cat, (cb[cat] ?? 0) * s.nights, false)
+      for (const w of s.wishlist ?? []) if (w.price != null) add(r.totals, 'activities', conv(w.price, w.currency), !!w.booked)
+      for (const cat of ['food', 'misc'] as const) add(r.totals, cat, (cb[cat] ?? 0) * s.nights, false)
     }
+    // Le budget activités du pays sert d'enveloppe : les prix saisis s'imputent dessus, puis le dépassent
+    r.totals.activities.planned = Math.max(r.totals.activities.planned, (cb.activities ?? 0) * r.nights)
   }
   for (const e of b.extras) {
     const r = rows.find((x) => x.name === e.country) ?? other

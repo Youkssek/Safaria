@@ -8,7 +8,8 @@ import { MODES, type Leg, type Lodging, type Mode, type Ticket } from '../types'
 import { Photos } from './Photos'
 import { StationField } from './StationField'
 import { Suggestions } from './Suggestions'
-import { WishForm, wishKind } from './WishForm'
+import { WishForm } from './WishForm'
+import { WishItem } from './WishItem'
 import { PlaceSearch } from './PlaceSearch'
 
 const TABS = [
@@ -264,29 +265,7 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
               {wishes.length === 0 && <p className="hint">Rien pour l'instant. Ajoutez une idée ci-dessous, ou piochez dans l'onglet « Infos utiles ».</p>}
               <ul className="wishes">
                 {wishes.map((w) => (
-                  <li key={w.id}>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={w.done}
-                        onChange={(e) => up({ wishlist: wishes.map((x) => (x.id === w.id ? { ...x, done: e.target.checked } : x)) })}
-                      />
-                      <span className={w.done ? 'done' : ''}>{w.name}</span>
-                      <span className="kind" title={wishKind(w) === 'place' ? 'Lieu' : 'Activité'}>
-                        {wishKind(w) === 'place' ? '📍' : '🎯'}
-                      </span>
-                      {w.address && <small>{w.address}</small>}
-                      {w.lat == null && <small>(pas sur la carte)</small>}
-                    </label>
-                    {link(w.url) && (
-                      <a href={link(w.url)} target="_blank" rel="noreferrer">
-                        en savoir plus ↗
-                      </a>
-                    )}
-                    <button onClick={() => up({ wishlist: wishes.filter((x) => x.id !== w.id) })} aria-label={`Retirer ${w.name}`}>
-                      ✕
-                    </button>
-                  </li>
+                  <WishItem key={w.id} step={step} wish={w} />
                 ))}
               </ul>
               <WishForm step={step} />

@@ -15,6 +15,8 @@ export function Suggestions({ step }: { step: Step }) {
   const has = (name: string) => wishes.some((w) => w.name === name)
   const add = (w: Omit<Wish, 'id' | 'done'>) => updateStep(step.id, { wishlist: [...wishes, { ...w, id: crypto.randomUUID(), done: false }] })
 
+  const remove = (name: string) => updateStep(step.id, { wishlist: wishes.filter((w) => w.name !== name) })
+
   useEffect(() => {
     let live = true
     setGuide(undefined)
@@ -39,7 +41,7 @@ export function Suggestions({ step }: { step: Step }) {
         <h4>{title}</h4>
         <ul className="suggest">
           {list.map((t, i) => (
-            <Item key={i} name={t.name} desc={t.desc} url={t.url} onMap={t.lat != null} added={has(t.name)} onAdd={() => add({ name: t.name, lat: t.lat, lng: t.lng, url: t.url, kind: kind === 'do' ? 'activity' : 'place' })} />
+            <Item key={i} name={t.name} desc={t.desc} url={t.url} onMap={t.lat != null} added={has(t.name)} onRemove={() => remove(t.name)} onAdd={() => add({ name: t.name, lat: t.lat, lng: t.lng, url: t.url, kind: kind === 'do' ? 'activity' : 'place' })} />
           ))}
         </ul>
       </>
@@ -68,7 +70,7 @@ export function Suggestions({ step }: { step: Step }) {
           <h4>Lieux remarquables à moins de 10 km (Wikipédia)</h4>
           <ul className="suggest">
             {pois.map((p) => (
-              <Item key={p.id} name={p.title} desc={p.desc} url={p.url} thumb={p.thumb} onMap added={has(p.title)} onAdd={() => add({ name: p.title, lat: p.lat, lng: p.lng, url: p.url, kind: 'place' })} />
+              <Item key={p.id} name={p.title} desc={p.desc} url={p.url} thumb={p.thumb} onMap added={has(p.title)} onRemove={() => remove(p.title)} onAdd={() => add({ name: p.title, lat: p.lat, lng: p.lng, url: p.url, kind: 'place' })} />
             ))}
           </ul>
         </>
@@ -78,7 +80,7 @@ export function Suggestions({ step }: { step: Step }) {
   )
 }
 
-function Item(p: { name: string; desc?: string; url?: string; thumb?: string; onMap: boolean; added: boolean; onAdd: () => void }) {
+function Item(p: { name: string; desc?: string; url?: string; thumb?: string; onMap: boolean; added: boolean; onAdd: () => void; onRemove: () => void }) {
   return (
     <li>
       {p.thumb && <img src={p.thumb} alt="" />}
@@ -91,8 +93,8 @@ function Item(p: { name: string; desc?: string; url?: string; thumb?: string; on
         )}
         {p.desc && <small>{p.desc}</small>}
       </div>
-      <button disabled={p.added} onClick={p.onAdd} aria-label={`Ajouter ${p.name}`}>
-        {p.added ? 'Ajouté ✓' : '+ Ajouter'}
+      <button className={p.added ? 'added' : ''} onClick={p.added ? p.onRemove : p.onAdd} aria-label={`${p.added ? 'Retirer' : 'Ajouter'} ${p.name}`}>
+        {p.added ? '✓ Retirer' : '+ Ajouter'}
       </button>
     </li>
   )

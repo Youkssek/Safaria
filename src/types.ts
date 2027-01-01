@@ -68,6 +68,11 @@ export interface Wish {
   /** Lieu (monument, plage, adresse…) ou activité (excursion, cours…). */
   kind?: 'place' | 'activity'
   address?: string
+  notes?: string
+  at?: string // AAAA-MM-JJTHH:MM
+  price?: number // total
+  currency?: string
+  booked?: boolean // réservé et payé
   done: boolean
 }
 
