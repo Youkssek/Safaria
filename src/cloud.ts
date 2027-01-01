@@ -2,6 +2,7 @@ import { createClient, type RealtimeChannel, type User } from '@supabase/supabas
 import { create } from 'zustand'
 import { SUPABASE_KEY, SUPABASE_URL } from './config'
 import { normalizeCountry } from './countries'
+import { eq, merge } from './merge'
 import { seedTrip } from './seed'
 import { useStore } from './store'
 import type { Trip } from './types'
@@ -33,10 +34,23 @@ interface CloudState {
 
 const LS_TRIP = 'safaria-cloud-trip'
 const LS_LOCAL = 'safaria-local-only'
+const LS_BASE = 'safaria-sync-base'
+const LS_PHOTOS = 'safaria-photo-queue'
+
+/** Compte enregistré sur l'appareil. Sans réseau, Supabase ne peut pas renouveler une session expirée et la dit absente. */
+function storedUser(): User | null {
+  try {
+    const ref = new URL(SUPABASE_URL).hostname.split('.')[0]
+    return JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) ?? 'null')?.user ?? null
+  } catch {
+    return null
+  }
+}
+const initialUser = cloudEnabled ? storedUser() : null
 
 export const useCloud = create<CloudState>(() => ({
-  ready: !cloudEnabled,
-  user: null,
+  ready: !cloudEnabled || !!initialUser,
+  user: initialUser,
   local: localStorage.getItem(LS_LOCAL) === '1',
   tripId: localStorage.getItem(LS_TRIP),
   mine: true,
@@ -48,54 +62,100 @@ const set = useCloud.setState
 const get = useCloud.getState
 
 let applyingRemote = false // vrai pendant qu'on applique une version venue du serveur
-let dirty = false // modifications locales pas encore envoyées
-let lastSaved = '' // updated_at de notre dernier envoi
+/**
+ * Dernière version du voyage connue du serveur. Gardée sur l'appareil : comparée au voyage affiché,
+ * elle dit ce qui reste à envoyer, même si l'application a été fermée hors-ligne.
+ */
+let base: { id: string; rev: string; trip: Trip } | null = null
+try {
+  base = JSON.parse(localStorage.getItem(LS_BASE) ?? 'null')
+} catch {}
+if (base && base.id !== localStorage.getItem(LS_TRIP)) base = null
+
+function setBase(b: typeof base) {
+  base = b
+  try {
+    b ? localStorage.setItem(LS_BASE, JSON.stringify(b)) : localStorage.removeItem(LS_BASE)
+  } catch {
+    localStorage.removeItem(LS_BASE) // stockage plein : la base reste en mémoire
+  }
+}
+const current = () => useStore.getState().trip
+const isDirty = () => !!base && !eq(base.trip, current())
+const normalize = (t: Trip): Trip => ({ ...t, steps: (t.steps ?? []).map(normalizeCountry) })
+
 let timer: ReturnType<typeof setTimeout> | undefined
 let channel: RealtimeChannel | undefined
 
 function applyRemote(data: Trip) {
   applyingRemote = true
-  useStore.setState({ trip: { ...data, steps: (data.steps ?? []).map(normalizeCountry) } })
+  useStore.setState({ trip: normalize(data) })
   applyingRemote = false
 }
 
-async function push() {
-  const { tripId, user } = get()
-  if (!supabase || !tripId || !user || !dirty) return
-  dirty = false
-  set({ status: 'saving' })
-  const { data, error } = await supabase.from('trips').update({ data: useStore.getState().trip }).eq('id', tripId).select('updated_at').single()
-  if (error) {
-    // PGRST116 : aucune ligne modifiée, donc le voyage n'existe plus ou l'accès a été retiré
-    if (error.code === 'PGRST116') return revoke()
-    dirty = true
-    set({ status: navigator.onLine ? 'error' : 'offline' })
-    return
+const failed = () => set({ status: navigator.onLine ? 'error' : 'offline' })
+
+let running: Promise<void> | null = null
+let again = false
+/** Envoie et reçoit les modifications, une synchronisation à la fois. */
+function sync(): Promise<void> {
+  if (running) {
+    again = true
+    return running
   }
-  lastSaved = data.updated_at
-  if (!dirty) set({ status: 'saved' })
+  running = (async () => {
+    do {
+      again = false
+      await syncOnce().catch(failed)
+    } while (again)
+  })().finally(() => (running = null))
+  return running
+}
+
+async function syncOnce() {
+  const { tripId: id, user } = get()
+  if (!supabase || !id || !user) return
+  if (!navigator.onLine) return failed()
+  for (let i = 0; i < 6; i++) {
+    if (isDirty()) {
+      // N'écrit que si le serveur a toujours la version qu'on connaît ; sinon on fusionne d'abord
+      set({ status: 'saving' })
+      const sent = current()
+      const { data, error } = await supabase.from('trips').update({ data: sent }).eq('id', id).eq('updated_at', base!.rev).select('updated_at').maybeSingle()
+      if (get().tripId !== id) return
+      if (error) return failed()
+      if (data) {
+        setBase({ id, rev: data.updated_at, trip: sent })
+        if (isDirty()) continue
+        return set({ status: 'saved' })
+      }
+    }
+    const { data: row, error } = await supabase.from('trips').select('data, updated_at, owner').eq('id', id).maybeSingle()
+    if (get().tripId !== id) return
+    if (error) return failed()
+    if (!row) return revoke()
+    set({ mine: row.owner === user.id })
+    if (row.updated_at !== base?.rev) {
+      const remote = normalize(row.data)
+      const merged = base ? merge(base.trip, current(), remote) : remote
+      if (!eq(merged, current())) applyRemote(merged)
+      setBase({ id, rev: row.updated_at, trip: remote })
+    }
+    if (!isDirty()) return set({ status: 'saved' })
+  }
+  failed()
 }
 
 function schedulePush() {
-  dirty = true
-  set({ status: 'saving' })
+  set({ status: navigator.onLine ? 'saving' : 'offline' })
   clearTimeout(timer)
-  timer = setTimeout(push, 1200)
+  timer = setTimeout(sync, 1200)
 }
 
-async function pull() {
-  const { tripId } = get()
-  if (!supabase || !tripId) return
-  const { data, error } = await supabase.from('trips').select('data, updated_at, owner').eq('id', tripId).maybeSingle()
-  if (error) return set({ status: navigator.onLine ? 'error' : 'offline' })
-  if (!data) return revoke()
-  set({ mine: data.owner === get().user?.id })
-  if (dirty) return push() // on a travaillé hors-ligne : notre version part au serveur
-  if (data.updated_at !== lastSaved) {
-    lastSaved = data.updated_at
-    applyRemote(data.data)
-  }
-  set({ status: 'saved' })
+/** À appeler avant de remplacer le voyage de l'appareil, pour ne pas perdre ce qui n'est pas encore envoyé. */
+async function flush() {
+  if (isDirty()) await sync()
+  if (isDirty()) throw new Error('Des modifications ne sont pas encore envoyées. Réessayez avec du réseau.')
 }
 
 function listen() {
@@ -105,12 +165,7 @@ function listen() {
   if (!supabase || !tripId) return
   channel = supabase
     .channel('trip-' + tripId)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, (p) => {
-      const row = p.new as { data: Trip; updated_at: string }
-      if (row.updated_at === lastSaved || dirty) return // notre propre envoi, ou on est en train de modifier
-      lastSaved = row.updated_at
-      applyRemote(row.data)
-    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, () => void sync())
     .subscribe()
 }
 
@@ -122,27 +177,30 @@ export async function refreshTrips() {
 
 /** Ouvre un voyage en ligne : il remplace celui affiché sur l'appareil. */
 export async function openTrip(id: string) {
-  dirty = false
-  lastSaved = ''
+  if (!supabase) return
+  await flush()
+  const { data, error } = await supabase.from('trips').select('data, updated_at, owner').eq('id', id).maybeSingle()
+  if (error || !data) throw new Error('Impossible d’ouvrir ce voyage. Vérifiez votre connexion.')
   localStorage.setItem(LS_TRIP, id)
-  set({ tripId: id })
   useStore.setState({ selectedId: null, country: null })
-  await pull()
+  applyRemote(data.data)
+  setBase({ id, rev: data.updated_at, trip: normalize(data.data) })
+  set({ tripId: id, mine: data.owner === get().user?.id, status: 'saved' })
   listen()
 }
 
 /** Envoie le voyage de l'appareil comme nouveau voyage en ligne. */
 export async function createTrip(trip: Trip = useStore.getState().trip) {
   if (!supabase) return
+  await flush()
   const { data, error } = await supabase.from('trips').insert({ data: trip }).select('id, updated_at').single()
   if (error) throw error
-  lastSaved = data.updated_at
-  dirty = false
   localStorage.setItem(LS_TRIP, data.id)
   applyRemote(trip)
+  setBase({ id: data.id, rev: data.updated_at, trip: normalize(trip) })
   set({ tripId: data.id, mine: true, status: 'saved' })
   listen()
-  void uploadLocalPhotos()
+  for (const st of trip.steps) for (const p of st.photos ?? []) queuePhoto('add', p)
   await refreshTrips()
 }
 
@@ -169,7 +227,8 @@ function closeTrip() {
   localStorage.removeItem(LS_TRIP)
   channel?.unsubscribe()
   channel = undefined
-  dirty = false
+  clearTimeout(timer)
+  setBase(null)
   set({ tripId: null, status: 'idle' })
 }
 
@@ -180,10 +239,11 @@ export const resetPassword = (email: string) => supabase!.auth.resetPasswordForE
 
 /** Déconnexion : le voyage en ligne est retiré de cet appareil (il reste sur le compte). */
 export async function signOut() {
-  if (dirty) await push()
+  await flush()
+  const { error } = await supabase!.auth.signOut()
+  if (error) throw new Error('Déconnexion impossible sans réseau.')
   const hadTrip = !!get().tripId
   closeTrip()
-  await supabase?.auth.signOut()
   if (hadTrip) applyRemote(seedTrip())
 }
 
@@ -204,24 +264,51 @@ export const removeMember = (email: string) => supabase!.from('trip_members').de
 const path = (id: string) => `${get().tripId}/${id}.jpg`
 const online = () => !!supabase && !!get().user && !!get().tripId
 
-export async function uploadPhoto(id: string, blob: Blob) {
-  if (online()) await supabase!.storage.from('photos').upload(path(id), blob, { contentType: 'image/jpeg', upsert: true })
+/** Envois et suppressions de photos en attente : gardés sur l'appareil jusqu'à ce qu'ils aboutissent. */
+type PhotoJob = { op: 'add' | 'del'; trip: string; id: string }
+const photoJobs = (): PhotoJob[] => {
+  try {
+    return JSON.parse(localStorage.getItem(LS_PHOTOS) ?? '[]')
+  } catch {
+    return []
+  }
+}
+const same = (a: PhotoJob, b: PhotoJob) => a.trip === b.trip && a.id === b.id
+const setPhotoJobs = (l: PhotoJob[]) => localStorage.setItem(LS_PHOTOS, JSON.stringify(l))
+
+export function queuePhoto(op: PhotoJob['op'], id: string) {
+  const trip = get().tripId
+  if (!supabase || !get().user || !trip) return
+  const job = { op, trip, id }
+  setPhotoJobs([...photoJobs().filter((j) => !same(j, job)), job])
+  void flushPhotos()
+}
+
+let sendingPhotos = false
+async function flushPhotos() {
+  if (!supabase || !get().user || !navigator.onLine || sendingPhotos) return
+  sendingPhotos = true
+  try {
+    const { getLocalPhoto } = await import('./photos')
+    const tried: PhotoJob[] = []
+    for (let job; (job = photoJobs().find((j) => !tried.some((t) => same(t, j) && t.op === j.op))); ) {
+      tried.push(job)
+      const bucket = supabase.storage.from('photos')
+      const file = `${job.trip}/${job.id}.jpg`
+      const blob = job.op === 'add' ? await getLocalPhoto(job.id) : undefined
+      const { error } = blob ? await bucket.upload(file, blob, { contentType: 'image/jpeg', upsert: true }) : job.op === 'del' ? await bucket.remove([file]) : { error: null }
+      if (!error) setPhotoJobs(photoJobs().filter((j) => !(same(j, job) && j.op === job.op)))
+    }
+  } catch {
+    // réseau coupé en cours de route : on reprendra au prochain passage
+  } finally {
+    sendingPhotos = false
+  }
 }
 export async function downloadPhoto(id: string): Promise<Blob | undefined> {
   if (!online()) return undefined
   const { data } = await supabase!.storage.from('photos').download(path(id))
   return data ?? undefined
-}
-export async function removePhoto(id: string) {
-  if (online()) await supabase!.storage.from('photos').remove([path(id)])
-}
-async function uploadLocalPhotos() {
-  const { getLocalPhoto } = await import('./photos')
-  for (const s of useStore.getState().trip.steps)
-    for (const id of s.photos ?? []) {
-      const b = await getLocalPhoto(id)
-      if (b) await uploadPhoto(id, b).catch(() => {})
-    }
 }
 
 // ----- Démarrage -----
@@ -230,23 +317,33 @@ export function initCloud() {
   useStore.subscribe((s, prev) => {
     if (s.trip !== prev.trip && !applyingRemote && get().tripId && get().user) schedulePush()
   })
-  supabase.auth.onAuthStateChange((_e, session) => {
-    const before = get().user?.id
+  if (get().tripId && !navigator.onLine) set({ status: 'offline' })
+  let connected: string | undefined
+  supabase.auth.onAuthStateChange((event, session) => {
+    // Sans réseau : la session est toujours sur l'appareil, on reste connecté
+    if (!session && event !== 'SIGNED_OUT' && storedUser()) return
     set({ ready: true, user: session?.user ?? null })
-    if (session?.user && session.user.id !== before) {
+    if (!session) connected = undefined
+    else if (session.user.id !== connected) {
+      connected = session.user.id
       // setTimeout : Supabase déconseille d'appeler son API depuis ce rappel
       setTimeout(async () => {
-        await refreshTrips()
-        if (get().tripId) {
-          await pull()
-          listen()
-        }
+        await sync()
+        listen()
+        void flushPhotos()
+        void refreshTrips()
       })
     }
   })
-  window.addEventListener('online', () => (dirty ? push() : pull()))
-  window.addEventListener('focus', () => get().user && !dirty && pull())
-  window.addEventListener('beforeunload', () => dirty && push())
+  const wake = () => {
+    void sync()
+    void flushPhotos()
+  }
+  window.addEventListener('online', wake)
+  window.addEventListener('offline', () => get().tripId && set({ status: 'offline' }))
+  window.addEventListener('focus', wake)
+  // Téléphone : l'application peut être fermée sans prévenir dès qu'elle passe en arrière-plan
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? wake() : isDirty() && void sync()))
   // Vérifie régulièrement que l'accès est toujours valable (un invité retiré n'est pas prévenu en direct)
-  setInterval(() => get().user && get().tripId && !dirty && document.visibilityState === 'visible' && pull(), 30_000)
+  setInterval(() => document.visibilityState === 'visible' && wake(), 30_000)
 }

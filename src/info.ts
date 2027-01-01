@@ -3,12 +3,21 @@ import { fetchGuide } from './guide'
 /** Infos récupérées sur internet, mises en cache une journée dans le navigateur. */
 async function cached<T>(key: string, load: () => Promise<T>, hours = 24): Promise<T> {
   const k = 'safaria-info:' + key
+  let old: { t: number; v: T } | null = null
   try {
-    const s = JSON.parse(localStorage.getItem(k) ?? 'null')
+    const s = (old = JSON.parse(localStorage.getItem(k) ?? 'null'))
     if (s && Date.now() - s.t < hours * 3600e3) return s.v
   } catch {}
-  const v = await load()
-  localStorage.setItem(k, JSON.stringify({ t: Date.now(), v }))
+  let v: T
+  try {
+    v = await load()
+  } catch (e) {
+    if (old) return old.v // hors-ligne : mieux vaut une info un peu ancienne que rien
+    throw e
+  }
+  try {
+    localStorage.setItem(k, JSON.stringify({ t: Date.now(), v }))
+  } catch {}
   return v
 }
 

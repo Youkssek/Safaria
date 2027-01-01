@@ -14,7 +14,12 @@ export function getClimate(lat: number, lng: number): Promise<MonthClimate[]> {
   let p = mem.get(k)
   if (!p) {
     const saved = localStorage.getItem(k)
-    p = saved ? Promise.resolve(JSON.parse(saved)) : load(lat, lng).then((c) => (localStorage.setItem(k, JSON.stringify(c)), c))
+    p = saved ? Promise.resolve(JSON.parse(saved)) : load(lat, lng).then((c) => {
+          try {
+            localStorage.setItem(k, JSON.stringify(c))
+          } catch {}
+          return c
+        })
     p.catch(() => mem.delete(k))
     mem.set(k, p)
   }

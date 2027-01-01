@@ -37,13 +37,23 @@ export function getLeg(a: Pt, b: Step): Promise<Leg> {
 
 async function fetchLeg(a: Pt, b: Step): Promise<Leg> {
   if (!MODES[b.mode].road) return straight(a, b)
+  // Un tracé déjà calculé est gardé sur l'appareil : il reste affiché hors-ligne
+  const saved = 'safaria-leg:' + key(a, b)
+  try {
+    const hit = localStorage.getItem(saved)
+    if (hit) return JSON.parse(hit)
+  } catch {}
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=simplified&geometries=geojson`
     const r = await fetch(url)
     const j = await r.json()
     const route = j.routes?.[0]
     if (!route) throw new Error('no route')
-    return { km: route.distance / 1000, minutes: 0, coords: route.geometry.coordinates, routed: true }
+    const leg: Leg = { km: route.distance / 1000, minutes: 0, coords: route.geometry.coordinates, routed: true }
+    try {
+      localStorage.setItem(saved, JSON.stringify(leg))
+    } catch {}
+    return leg
   } catch {
     cache.delete(key(a, b)) // on réessaiera au prochain rendu
     return straight(a, b)

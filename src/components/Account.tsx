@@ -15,6 +15,7 @@ import {
   signUp,
   useCloud,
 } from '../cloud'
+import { useOffline } from '../offline'
 import { seedTrip } from '../seed'
 import { useStore } from '../store'
 
@@ -29,7 +30,7 @@ export function AccountButton() {
   return (
     <>
       <button className="account-btn" onClick={() => setOpen(true)} title={user ? STATUS[status] || 'Compte' : 'Non connecté : données sur cet appareil seulement'}>
-        <span className={`dot ${dot}`} /> {user ? 'Compte' : 'Se connecter'}
+        <span className={`dot ${dot}`} /> {!user ? 'Se connecter' : tripId && status === 'offline' ? 'Hors ligne' : 'Compte'}
       </button>
       {open && <AccountDialog onClose={() => setOpen(false)} />}
     </>
@@ -206,6 +207,7 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
               <button onClick={guard(() => createTrip({ ...seedTrip(), name: 'Nouveau voyage', steps: [], origin: undefined }))}>＋ Nouveau voyage vide</button>
 
               {tripId && mine && <Members />}
+              <OfflineInfo />
               {tripId && !mine && <p className="hint">Ce voyage vous est partagé : seul son propriétaire gère les invités.</p>}
             </>
           )}
@@ -218,6 +220,32 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
         )}
       </section>
     </div>
+  )
+}
+
+function OfflineInfo() {
+  const { supported, ready, installed, install } = useOffline()
+  const ios = /iPhone|iPad/.test(navigator.userAgent)
+  return (
+    <>
+      <h3>Hors-ligne</h3>
+      {!supported ? (
+        <p className="hint">Ce navigateur ne permet pas d'ouvrir Safaria sans réseau.</p>
+      ) : (
+        <p className={ready ? 'ok' : 'hint'}>
+          {ready ? '✓ Safaria peut s’ouvrir sans réseau sur cet appareil. Vos modifications partiront au retour du réseau.' : 'Préparation en cours : gardez la page ouverte avec du réseau.'}
+        </p>
+      )}
+      {installed ? null : install ? (
+        <button onClick={() => void install.prompt()}>Installer l'application</button>
+      ) : (
+        <p className="hint">
+          {ios
+            ? 'Pour l’installer : dans Safari, bouton Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite l’icône une première fois avec du réseau et connectez-vous.'
+            : 'Pour l’installer : menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».'}
+        </p>
+      )}
+    </>
   )
 }
 

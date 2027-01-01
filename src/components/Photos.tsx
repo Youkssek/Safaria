@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useCloud } from '../cloud'
 import { addPhoto, deletePhoto, getPhoto } from '../photos'
 import { useStore } from '../store'
 import type { Step } from '../types'
@@ -7,6 +8,7 @@ export function Photos({ step }: { step: Step }) {
   const updateStep = useStore((s) => s.updateStep)
   const ids = step.photos ?? []
   const [busy, setBusy] = useState(false)
+  const online = useCloud((s) => !!s.tripId && !!s.user)
 
   const add = async (files: FileList) => {
     setBusy(true)
@@ -53,7 +55,7 @@ export function Photos({ step }: { step: Step }) {
           }}
         />
       </label>
-      <div className="hint">Les photos restent sur cet appareil ; elles ne sont pas dans le fichier exporté.</div>
+      <div className="hint">{online ? 'Les photos sont envoyées sur votre compte dès qu’il y a du réseau.' : 'Les photos restent sur cet appareil.'} Elles ne sont pas dans le fichier exporté.</div>
     </div>
   )
 }
@@ -74,7 +76,7 @@ function Thumb({ id, onDelete }: { id: string; onDelete: () => void }) {
           <img src={url} alt="" />
         </a>
       ) : (
-        <span className="hint">Photo absente de cet appareil</span>
+        <span className="hint">Photo pas encore sur cet appareil</span>
       )}
       <button onClick={onDelete} aria-label="Supprimer la photo">
         ✕

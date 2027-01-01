@@ -1,4 +1,4 @@
-import { downloadPhoto, removePhoto, uploadPhoto } from './cloud'
+import { downloadPhoto, queuePhoto } from './cloud'
 
 /** Photos stockées dans IndexedDB (le stockage simple du navigateur est trop petit pour des images). */
 const open = () =>
@@ -34,7 +34,7 @@ export const dropLocalPhoto = (id: string) => run('readwrite', (s) => s.delete(i
 
 export async function deletePhoto(id: string) {
   await run('readwrite', (s) => s.delete(id))
-  void removePhoto(id).catch(() => {})
+  queuePhoto('del', id)
 }
 
 /** Réduit l'image (1600 px max, JPEG) puis l'enregistre ; renvoie son identifiant. */
@@ -48,6 +48,6 @@ export async function addPhoto(file: File): Promise<string> {
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/jpeg', 0.85))
   const id = crypto.randomUUID()
   await run('readwrite', (s) => s.put(blob, id))
-  void uploadPhoto(id, blob).catch(() => {})
+  queuePhoto('add', id)
   return id
 }
