@@ -8,7 +8,7 @@ const when = (d: string) => new Date(d).toLocaleString('fr-FR', { weekday: 'shor
 const link = (u?: string) => (u && /^https?:\/\//.test(u) ? u : undefined)
 
 /** Un lieu ou une activité de l'étape, avec ses informations à déplier. */
-export function WishItem({ step, wish: w }: { step: Step; wish: Wish }) {
+export function WishItem({ step, wish: w, where }: { step: Step; wish: Wish; where?: string }) {
   const updateStep = useStore((s) => s.updateStep)
   const currency = useStore((s) => s.trip.budget?.currency) ?? 'EUR'
   const [open, setOpen] = useState(false)
@@ -16,7 +16,7 @@ export function WishItem({ step, wish: w }: { step: Step; wish: Wish }) {
   const list = () => useStore.getState().trip.steps.find((s) => s.id === step.id)?.wishlist ?? []
   const up = (patch: Partial<Wish>) => updateStep(step.id, { wishlist: list().map((x) => (x.id === w.id ? { ...x, ...patch } : x)) })
   const activity = wishKind(w) === 'activity'
-  const summary = [w.at && when(w.at), w.price != null && `${w.price.toLocaleString('fr-FR')} ${w.currency || currency}`, w.booked && 'réservé et payé ✓', w.address].filter(Boolean)
+  const summary = [where, w.at && when(w.at), w.price != null && `${w.price.toLocaleString('fr-FR')} ${w.currency || currency}`, w.booked && 'réservé et payé ✓', w.address].filter(Boolean)
 
   return (
     <li className={open ? 'open' : ''}>

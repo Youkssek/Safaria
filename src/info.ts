@@ -21,39 +21,8 @@ async function cached<T>(key: string, load: () => Promise<T>, hours = 24): Promi
   return v
 }
 
-export interface CountryInfo {
-  capital?: string
-  currency?: string
-  phone?: string
-  languages: string[]
-}
-
-export const getCountry = (code: string) =>
-  cached<CountryInfo>('country:' + code, async () => {
-    const r = await fetch('https://countries.trevorblades.com/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: `{ country(code:"${code}"){ capital currency phone languages{ native name } } }` }),
-    })
-    const c = (await r.json()).data.country
-    return {
-      capital: c.capital,
-      currency: c.currency?.split(',')[0],
-      phone: c.phone,
-      languages: c.languages.map((l: any) => (l.native && l.native !== l.name ? `${l.name} (${l.native})` : l.name)),
-    }
-  }, 24 * 30)
-
-/** Taux de change du jour : 1 EUR = x devise. */
 export const getRates = () =>
   cached<Record<string, number>>('rates', async () => (await (await fetch('https://open.er-api.com/v6/latest/EUR')).json()).rates)
-
-export interface Wiki {
-  title: string
-  extract: string
-  url: string
-  thumb?: string
-}
 
 // Une requête Wikipédia à la fois, pour ne pas se faire limiter.
 let wikiQueue: Promise<unknown> = Promise.resolve()
@@ -62,20 +31,6 @@ const queued = <T>(fn: () => Promise<T>) => {
   wikiQueue = p.catch(() => {})
   return p
 }
-
-/** Résumé Wikipédia (en français) de l'article dont le titre commence par ce nom. */
-export const getWiki = (name: string) =>
-  cached<Wiki | null>('wiki:' + name, () => queued(async () => {
-    const q = (gen: string) =>
-      fetch(
-        `https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&${gen}&prop=extracts%7Cpageimages%7Cinfo&exintro=1&explaintext=1&exsentences=4&pithumbsize=320&inprop=url`,
-      ).then((r) => r.json())
-    const n = encodeURIComponent(name)
-    let j = await q(`generator=prefixsearch&gpssearch=${n}&gpslimit=1`)
-    if (!j.query?.pages) j = await q(`generator=search&gsrsearch=${n}&gsrlimit=1`)
-    const p: any = Object.values(j.query?.pages ?? {})[0]
-    return p ? { title: p.title, extract: p.extract ?? '', url: p.fullurl, thumb: p.thumbnail?.source } : null
-  }), 24 * 30)
 
 export interface Poi {
   id: string
@@ -118,10 +73,6 @@ export const getPois = (lat: number, lng: number) =>
 
 const slug = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-
-export const adviceUrl = (countryFr: string) =>
-  `https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/conseils-par-pays-destination/${slug(countryFr)}/`
-export const wikivoyageUrl = (name: string) => `https://fr.wikivoyage.org/wiki/${encodeURIComponent(name.replace(/ /g, '_'))}`
 
 /** Guide Wikivoyage de l'étape : lieux à voir et activités. */
 export const getGuide = (name: string, lat: number, lng: number) =>

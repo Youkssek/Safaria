@@ -262,7 +262,7 @@ export function StepEditor({ legs }: { legs: (Leg | null)[] }) {
 
           {tab === 'todo' && (
             <div>
-              {wishes.length === 0 && <p className="hint">Rien pour l'instant. Ajoutez une idée ci-dessous, ou piochez dans l'onglet « Infos utiles ».</p>}
+              {wishes.length === 0 && <p className="hint">Rien pour l'instant. Ajoutez une idée ci-dessous, ou piochez dans les suggestions.</p>}
               <ul className="wishes">
                 {wishes.map((w) => (
                   <WishItem key={w.id} step={step} wish={w} />

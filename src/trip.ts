@@ -43,13 +43,16 @@ export type Totals = Record<Cat, Line>
 const zero = (): Totals => ({ lodging: l(), food: l(), transport: l(), activities: l(), misc: l() })
 const l = (): Line => ({ planned: 0, paid: 0 })
 
+/** Convertit au taux du jour ; sans taux connu, le montant est laissé tel quel. */
+export function convert(amount: number, from: string | undefined, to: string, rates?: Record<string, number>) {
+  if (!from || from === to || !rates?.[from] || !rates?.[to]) return amount
+  return (amount / rates[from]) * rates[to]
+}
+
 /** Prévisionnel par pays : budgets journaliers × nuits, remplacés par les prix réels saisis dans l'itinéraire. */
 export function forecast(trip: Trip, rates?: Record<string, number>) {
   const b = trip.budget ?? emptyBudget()
-  const conv = (amount: number, cur?: string) => {
-    if (!cur || cur === b.currency || !rates?.[cur] || !rates?.[b.currency]) return amount
-    return (amount / rates[cur]) * rates[b.currency]
-  }
+  const conv = (amount: number, cur?: string) => convert(amount, cur, b.currency, rates)
   const rows = countriesOf(trip).map((c) => ({ ...c, totals: zero() }))
   const other = { name: 'Hors pays', code: undefined as string | undefined, nights: 0, steps: [] as Step[], totals: zero() }
   const add = (t: Totals, cat: Cat, amount: number, paid: boolean) => {

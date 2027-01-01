@@ -87,11 +87,6 @@ a { color: #1d4ed8; }
 .climate td { min-width: 62px; text-align: center; padding: 4px 2px; border-radius: 4px; }
 .climate td b, .climate td small { display: block; }
 .climate td.stay { outline: 2.5px solid var(--ink); outline-offset: -2px; }
-.country-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; max-width: 900px; }
-.country-card h3 { margin: 0 0 8px; font-size: 18px; }
-.country-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0 0 10px; font-size: 14px; }
-.country-card dt { color: var(--muted); }
-.country-card dd { margin: 0; }
 .wikis article { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .wikis img { width: 110px; height: 80px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
 .wikis h4 { margin: 0 0 2px; }
@@ -196,44 +191,11 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
 .todo { background: #fef3c7; color: #92400e; }
 
 /* Infos utiles */
-.country-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
-.country-card { margin: 0; max-width: none; }
-.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; font-size: 14px; }
-.facts > div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
-.facts small { display: block; color: var(--muted); font-size: 11px; }
-.facts em { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
-.info > h3 { margin: 22px 0 8px; }
-.info-split { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.3fr); gap: 16px; align-items: start; }
-.step-cards { display: flex; flex-direction: column; gap: 8px; }
-.step-cards article { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; cursor: pointer; font-size: 13px; }
-.step-cards article:hover { background: var(--bg); }
-.step-cards article.on { border-color: var(--accent); background: #fff7ed; }
-.step-cards img { width: 90px; height: 70px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
-.step-cards h4 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 6px; }
-.step-cards h4 .num { width: 22px; height: 22px; font-size: 11px; }
-.step-cards p { margin: 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.places { position: sticky; top: 0; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-.places h4 { margin: 0 0 8px; font-size: 16px; }
-.mini-map { height: 300px; border-radius: 8px; overflow: hidden; }
-.places ol { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
-.places li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
-.places li.hover { background: #fff7ed; }
-.places li .num { background: #2563eb; width: 22px; height: 22px; font-size: 11px; }
-.places li img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; }
-.places li div { flex: 1; min-width: 0; }
-.places li small { display: block; color: var(--muted); }
-.places li button { font-size: 18px; border: 0; background: none; color: #9ca3af; }
-.places li button.on { color: #eab308; }
-.marker.poi { background: #2563eb; width: 22px; height: 22px; font-size: 10px; }
-.marker.poi.saved { background: #ca8a04; }
-.marker.poi.hover { background: var(--accent); width: 30px; height: 30px; font-size: 13px; z-index: 5; }
 
 @media (max-width: 900px) {
   .calendar-page { flex-direction: column; }
   .cal-list { width: 100%; }
   .months { grid-template-columns: 1fr; width: 100%; }
-  .info-split { grid-template-columns: 1fr; }
-  .places { position: static; }
   .form { grid-template-columns: 1fr; }
   .modes { grid-template-columns: repeat(2, 1fr); }
   .backdrop { padding: 0; }
@@ -373,10 +335,6 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
   .booked-list li { flex-wrap: wrap; }
   .booked-list .what { flex-basis: calc(100% - 40px); }
 
-  /* Infos utiles */
-  .country-cards { grid-template-columns: 1fr; }
-  .mini-map { height: 240px; }
-  .places ol { max-height: none; }
 
   /* Fenêtre d'étape : plein écran */
   .modal { height: 100dvh; max-height: 100dvh; }
@@ -478,14 +436,12 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
 .station-results li + li { border-top: 1px solid var(--line); }
 
 /* Liste « à voir, à faire » */
-.my-list { margin-bottom: 20px; }
-.my-list .wishes li > div { flex: 1; min-width: 0; }
 .wish-popup { display: grid; gap: 8px; justify-items: start; }
 .suggest button.added { color: #b91c1c; border-color: #fecaca; }
 
 /* Fiche d'un lieu ou d'une activité */
 .modal-head, .tabs, .modal-foot { flex-shrink: 0; }
-.modal .wishes li { display: block; }
+.wishes li { display: block; }
 .wish-row { display: flex; align-items: center; gap: 10px; }
 .wish-row > input { width: auto; flex-shrink: 0; }
 .wish-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -493,3 +449,14 @@ label.file { display: flex; justify-content: center; border: 1px dashed #9ca3af;
 .wish-notes { white-space: pre-line; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wish-details { margin: 10px 0 12px; padding: 12px; background: #f8fafc; border-radius: 10px; }
 .wish-popup small { white-space: pre-line; max-height: 120px; overflow: auto; }
+
+/* Onglet Activités */
+.activities .wishes { max-width: 900px; }
+.activities .wishes .group { font-weight: 700; border: 0; padding: 18px 0 4px; }
+.activities .wishes .group::first-letter { text-transform: uppercase; }
+.add-activity { width: auto; max-width: 100%; font-weight: 600; padding: 10px 14px; margin: 6px 0; }
+.menu-veil { display: none; }
+@media (max-width: 760px) {
+  .menu-veil { display: block; position: fixed; inset: 0; z-index: 25; }
+  .add-activity { width: 100%; }
+}

@@ -4,7 +4,7 @@ import { BudgetView } from './components/BudgetView'
 import { CalendarView } from './components/CalendarView'
 import { CountryFilter } from './components/CountryFilter'
 import { ClimateView } from './components/ClimateView'
-import { InfoView } from './components/InfoView'
+import { ActivitiesView } from './components/ActivitiesView'
 import { MapView } from './components/MapView'
 import { UpdateBanner } from './components/UpdateBanner'
 import { StepEditor } from './components/StepEditor'
@@ -17,7 +17,7 @@ import { useLegs } from './useLegs'
 export function App() {
   const { trip, setTrip, replaceTrip, selectedId, country } = useStore()
   const legs = useLegs(trip.steps, trip.origin)
-  const [tab, setTab] = useState<'map' | 'calendar' | 'climate' | 'budget' | 'info'>('map')
+  const [tab, setTab] = useState<'map' | 'calendar' | 'climate' | 'budget' | 'activities'>('map')
   const [menu, setMenu] = useState(false)
   // Sur téléphone, l'onglet Carte montre soit la liste, soit la carte, en plein écran
   const [pane, setPane] = useState<'list' | 'map'>('list')
@@ -59,12 +59,12 @@ export function App() {
             [
               ['map', 'Carte', '🗺️'],
               ['calendar', 'Calendrier', '📅'],
+              ['activities', 'Activités', '🎯'],
               ['climate', 'Climat', '☀️'],
               ['budget', 'Dépenses', '💶'],
-              ['info', 'Infos utiles', '💡'],
             ] as const
           ).map(([k, l, ico]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            <button key={k} className={tab === k ? 'on' : ''} onClick={() => (setTab(k), setMenu(false))}>
               <span className="ico" aria-hidden>
                 {ico}
               </span>
@@ -79,6 +79,7 @@ export function App() {
         <div className="mini-stats">
           {shown.length} étapes · {nights} nuits · {Math.round(km)} km · retour {fmtDate(addDays(trip.startDate, allNights))}
         </div>
+        {menu && <div className="menu-veil" onClick={() => setMenu(false)} />}
         <div className={`header-extra ${menu ? 'open' : ''}`}>
         <label>
           Départ
@@ -124,7 +125,7 @@ export function App() {
         {tab === 'calendar' && <CalendarView />}
         {tab === 'climate' && <ClimateView />}
         {tab === 'budget' && <BudgetView />}
-        {tab === 'info' && <InfoView />}
+        {tab === 'activities' && <ActivitiesView />}
         {selectedId && <StepEditor legs={legs} />}
       </main>
     </div>
