@@ -1,3 +1,4 @@
+import { eq } from './merge'
 import type { Mode, Trip } from './types'
 
 const s = (name: string, lat: number, lng: number, nights: number, mode: Mode, country = 'Cambodge', countryCode = 'KH') => ({
@@ -12,8 +13,10 @@ const s = (name: string, lat: number, lng: number, nights: number, mode: Mode, c
   notes: '',
 })
 
+const SAMPLE_NAME = 'Exemple : Cambodge'
+
 export const seedTrip = (): Trip => ({
-  name: 'Cambodge 2027',
+  name: SAMPLE_NAME,
   startDate: '2027-01-25',
   steps: [
     s('Phnom Penh', 11.5564, 104.9282, 3, 'plane'),
@@ -31,3 +34,9 @@ export const seedTrip = (): Trip => ({
     s('Lệ Thanh', 13.752, 107.489, 0, 'moto', 'Viêt Nam', 'VN'),
   ],
 })
+
+/** Vrai si c'est le voyage d'exemple, sans aucune modification (les identifiants sont tirés au hasard). */
+export function isSample(t: Trip) {
+  const bare = (x: Trip) => ({ ...x, name: '', steps: x.steps.map((st) => ({ ...st, id: '' })) })
+  return [SAMPLE_NAME, 'Cambodge 2027'].includes(t.name) && eq(bare(t), bare(seedTrip()))
+}

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { SUPABASE_KEY, SUPABASE_URL } from './config'
 import { normalizeCountry } from './countries'
 import { eq, merge } from './merge'
-import { seedTrip } from './seed'
+import { isSample, seedTrip } from './seed'
 import { useStore } from './store'
 import type { Trip } from './types'
 
@@ -331,7 +331,10 @@ export function initCloud() {
         await sync()
         listen()
         void flushPhotos()
-        void refreshTrips()
+        await refreshTrips()
+        // Nouvel appareil ou reconnexion : on ouvre le dernier voyage du compte plutôt que l'exemple
+        const last = get().trips?.[0]
+        if (!get().tripId && last && isSample(current())) await openTrip(last.id).catch(() => {})
       })
     }
   })

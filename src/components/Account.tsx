@@ -16,7 +16,7 @@ import {
   useCloud,
 } from '../cloud'
 import { useOffline } from '../offline'
-import { seedTrip } from '../seed'
+import { isSample, seedTrip } from '../seed'
 import { useStore } from '../store'
 
 const STATUS = { idle: '', saving: 'Enregistrement…', saved: 'Enregistré en ligne', offline: 'Hors ligne : sera envoyé au retour du réseau', error: 'Erreur d’enregistrement' }
@@ -159,6 +159,8 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
                 <p className="state ok">
                   « {localTrip.name} » est sauvegardé en ligne. {STATUS[status]}
                 </p>
+              ) : isSample(localTrip) ? (
+                <p className="state warn">Le voyage affiché est un exemple. Ouvrez un de vos voyages ci-dessous, ou créez-en un.</p>
               ) : (
                 <div className="state warn">
                   <p>
@@ -188,7 +190,7 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
                     ) : (
                       <button
                         onClick={guard(async () => {
-                          if (!tripId && !confirm('Le voyage affiché n’est pas sauvegardé en ligne et sera remplacé sur cet appareil. Continuer ?')) return
+                          if (!tripId && !isSample(localTrip) && !confirm('Le voyage affiché n’est pas sauvegardé en ligne et sera remplacé sur cet appareil. Continuer ?')) return
                           await openTrip(t.id)
                           onClose()
                         })}
